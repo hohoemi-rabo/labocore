@@ -239,7 +239,11 @@ export function DocumentForm({
           );
           startTransition(() => formAction(fd));
         }}
-        onInput={markDirty}
+        // onInput ではなく onChange で数える（チケット39）。<select> はブラウザが input → change の順に
+        // 別々の合図を出し、その間に React が描き直す。onInput で state を変えると、その描き直しで
+        // 制御された <select> が古い値に戻され、続く change で選んだ値が読めなくなる（取引先・敬称が選べない）。
+        // React の onChange は select では change、文字入力では input で発火し、各欄の onChange と同じ処理で走る。
+        onChange={markDirty}
         className="flex flex-col gap-10"
       >
         <input type="hidden" name="id" value={values.id} />
