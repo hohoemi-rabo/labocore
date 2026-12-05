@@ -43,10 +43,13 @@ function hrefWith(current: Filters, key: keyof Filters, value: string | undefine
   return qs ? `/documents?${qs}` : "/documents";
 }
 
+// 選択中を塗りつぶさない: 塗り（bg-sky-fill）は「新しく作る」など押すと何かが起きるボタンの色なので、
+// 絞り込みにも使うと「押すと書類が作られる」ように見えた（先生の指摘・チケット38）。
+// 選択中は枠と ✓ で示す。枠は全タブが持ち、色だけ替える（選択時だけ足すと 1px ずれる）。
 const tabBase =
-  "flex min-h-[44px] flex-none items-center justify-center rounded-12 px-4 text-[15px] font-bold transition active:scale-95";
-const tabIdleClass = `${tabBase} border border-line bg-white/[0.04] text-sub`;
-const tabActiveClass = `${tabBase} bg-sky-fill text-white shadow-glow-sky`;
+  "flex min-h-[44px] flex-none items-center justify-center gap-1 rounded-12 border px-4 text-[15px] font-bold transition active:scale-95";
+const tabIdleClass = `${tabBase} border-line text-sub`;
+const tabActiveClass = `${tabBase} border-accent bg-white/[0.06] text-fg`;
 
 function FilterTabs({
   label,
@@ -60,26 +63,32 @@ function FilterTabs({
   options: readonly { value: string; label: string }[];
 }) {
   const selected = current[filterKey];
+  const all = [{ value: undefined, label: "すべて" }, ...options];
   return (
-    <nav aria-label={`${label}で絞り込み`} className="flex flex-wrap gap-2">
-      <Link
-        href={hrefWith(current, filterKey, undefined)}
-        aria-current={!selected ? "page" : undefined}
-        className={!selected ? tabActiveClass : tabIdleClass}
-      >
-        すべて
-      </Link>
-      {options.map((o) => (
-        <Link
-          key={o.value}
-          href={hrefWith(current, filterKey, o.value)}
-          aria-current={selected === o.value ? "page" : undefined}
-          className={selected === o.value ? tabActiveClass : tabIdleClass}
-        >
-          {o.label}
-        </Link>
-      ))}
-    </nav>
+    // 段の名前（種類・ブランド・状態）を画面に出す。モバイルは名前の下にタブ、PC は横並び
+    <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+      <p className="text-[14px] font-bold text-sub md:w-[72px] md:flex-none">{label}</p>
+      <nav aria-label={`${label}で絞り込み`} className="flex flex-wrap gap-2">
+        {all.map((o) => {
+          const active = selected === o.value;
+          return (
+            <Link
+              key={o.value ?? "all"}
+              href={hrefWith(current, filterKey, o.value)}
+              aria-current={active ? "page" : undefined}
+              className={active ? tabActiveClass : tabIdleClass}
+            >
+              {active && (
+                <span aria-hidden className="text-accent">
+                  ✓
+                </span>
+              )}
+              {o.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
@@ -140,7 +149,13 @@ export default async function DocumentsPage({
           </Link>
         </div>
 
-        <div className="mb-8 flex flex-col gap-3">
+        <h2 className={sectionTitleClass}>書類の一覧</h2>
+
+        <section
+          aria-label="絞り込み"
+          className="mb-4 flex flex-col gap-4 rounded-20 border border-line p-4"
+        >
+          <p className="text-[15px] font-bold text-fg-body">絞り込み（表示する書類を選ぶ）</p>
           <FilterTabs
             label="種類"
             current={filters}
@@ -172,9 +187,22 @@ export default async function DocumentsPage({
               </Link>
             </div>
           )}
-        </div>
+        </section>
 
-        <h2 className={sectionTitleClass}>書類の一覧</h2>
+        {/* 0件で絞り込みもないときは下の空状態の文言だけで足りる */}
+        {!error && (hasFilter || rows.length > 0) && (
+          <p className="mb-4 text-[15px] tabular-nums text-fg-body">
+            {hasFilter ? `条件に合う書類 ${rows.length}件` : `全部で ${rows.length}件`}
+            {hasFilter && (
+              <Link
+                href="/documents"
+                className="ml-3 inline-flex min-h-[44px] items-center font-bold text-accent"
+              >
+                絞り込みをやめる
+              </Link>
+            )}
+          </p>
+        )}
 
         {error ? (
           <p className="rounded-12 border border-off-line bg-off-surface px-4 py-3 text-[17px] text-off">
