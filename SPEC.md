@@ -23,7 +23,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| フレームワーク | Next.js 15.5.21（App Router）+ React 19.1.0 + TypeScript strict |
+| フレームワーク | Next.js 15.5.29（App Router）+ React 19.1.0 + TypeScript strict |
 | スタイリング | Tailwind CSS **v3.4**（意図的に v4 ではない。`tailwind.config.ts` の `theme.extend` + `globals.css` の `@tailwind` ディレクティブ方式） |
 | バリデーション | Zod 4.4 |
 | BaaS | Supabase（Auth / PostgreSQL / RLS）。`@supabase/ssr` 0.12 + `@supabase/supabase-js` 2.110 |

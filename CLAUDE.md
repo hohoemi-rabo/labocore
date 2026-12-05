@@ -322,7 +322,7 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 
 ## Next.js 15 App Router ベストプラクティス
 
-（Context7 経由で取得した Next.js 15 公式ドキュメントに基づく。本プロジェクトは 15.5.21）
+（Context7 経由で取得した Next.js 15 公式ドキュメントに基づく。本プロジェクトは 15.5.29）
 
 ### Server / Client Components の境界
 
