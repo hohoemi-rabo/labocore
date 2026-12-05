@@ -32,6 +32,8 @@ export default {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // 書類のブランド定義（brands.ts）がクラス名を持つため。ここが無いと CSS が出力されない
+    "./src/lib/documents/**/*.ts",
   ],
   theme: {
     extend: {
@@ -69,6 +71,13 @@ export default {
         "off-surface": "rgba(225,29,72,.12)",
         "off-line": "rgba(225,29,72,.35)",
         done: "#34d399", // 完了（緑）
+
+        // ── 書類の印刷用（フェーズ3・名刺から採った値）──────
+        // 印刷ページ（白い紙面）専用。ダークの管理画面には使わない。
+        // ブランドとの対応は src/lib/documents/brands.ts が単一の置き場。
+        "doc-green": "#00373a", // 深緑（AddZero の地・教室の差し色）
+        "doc-gold": "#bea46b", // 金（AddZero のアクセント）
+        "doc-cream": "#fbf9f4", // 生成り（教室の地）
       },
 
       borderRadius: {

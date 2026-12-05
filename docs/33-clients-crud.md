@@ -13,6 +13,7 @@ AddZero のお客さま（会社・個人事業主）を登録しておき、書
   - 項目: 名称・敬称（御中／様。既定は御中）・担当者名・郵便番号・住所・電話・メール・メモ
   - 任意項目は `nullIfEmpty`、Zod `safeParse` → `toFieldErrors`
   - 削除は論理削除＋ `v2/confirm-dialog.tsx`
+- [ ] 設定ハブ（`/settings`）に「取引先管理」のリンクを追加（32 から移管）
 - [ ] 取引先の詳細から、その取引先の書類一覧へ飛べるリンク（`/documents?client=…`）
 - [ ] lint / tsc / build
 
