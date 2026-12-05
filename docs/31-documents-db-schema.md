@@ -11,7 +11,7 @@
 ## Todo
 
 - [ ] `business_settings`（事業者情報・**1行だけ**）: `id int PK CHECK (id = 1)` / `owner_name` / `postal_code` / `address` / `phone` / `email` / `bank_name` / `bank_branch` / `bank_account_type`（普通・当座）/ `bank_account_number` / `bank_account_holder`（カナ）/ `invoice_registration_number` text NULL CHECK `^T\d{13}$` / `updated_at`
-  - 初期行を名刺の内容で投入（氏名・住所・電話・メール。振込先は空で入れて設定画面から埋める）
+  - 初期行を名刺の内容で投入（氏名・住所・電話・メール）。**振込先は空で入れる**（先生が後で設定画面から入れる。それまで請求書の発行は 35 の事前チェックで止まる）
 - [ ] `clients`（取引先）: `id` / `name` NOT NULL / `honorific` CHECK in ('御中','様') / `contact_person` / `postal_code` / `address` / `phone` / `email` / `note` / `is_active` / `created_at`
 - [ ] `documents`:
   - `id` / `doc_type` CHECK in ('quote','invoice','receipt') / `brand` CHECK in ('addzero','classroom') / `status` CHECK in ('draft','issued','void') 既定 draft

@@ -12,7 +12,8 @@
 - [ ] `src/lib/documents/brands.ts` — ブランド定義の単一の置き場
   - `addzero`: 表示名「AddZero」/ 副題「ほほ笑みラボの業務改善サービス」/ URL `https://www.hohoemi-rabo.com/addzero`
   - `classroom`: 表示名「パソコン・スマホ ほほ笑みラボ」/ URL `https://www.hohoemi-rabo.com/`
-  - 色は名刺から採り、`tailwind.config.ts` に印刷用トークンとして登録する（インライン hex 禁止）。候補: 深緑 `#00373a` 前後・金 `#bea46b` 前後・生成り `#fbf9f4` 前後 → **入稿データの正確な値を先生に確認**
+  - 色は名刺から採り、`tailwind.config.ts` に印刷用トークンとして登録する（インライン hex 禁止）。**深緑 `#00373a`・金 `#bea46b`・生成り `#fbf9f4` で確定**（入稿データの数値は無し・名刺画像からの読み取り値で先生が了承済み 2026-12-05）
+  - **ロゴ画像は存在しない**（先生確認済み）。両ブランドとも文字組みで表現する
 - [ ] `src/lib/documents/tax.ts` — `taxBreakdown(total, mode)`（適格なら `floor(total * 10 / 110)`）と `TaxMode` 型。印刷とプレビューで共用
 - [ ] `/settings/business` — 事業者情報フォーム（1レコードの更新のみ・ログインフォーム型の手動 dispatch）
   - 登録番号は Zod で `^T\d{13}$`、空なら null。**入力欄の下に「設定すると、これから発行する書類が適格請求書の形式になります（発行済みは変わりません）」**
