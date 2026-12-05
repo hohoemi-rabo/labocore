@@ -24,6 +24,7 @@ export type Database = {
           starts_on: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           class_id?: string | null
@@ -62,6 +63,7 @@ export type Database = {
           student_id: string
           unit_price_at_time: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -90,6 +92,55 @@ export type Database = {
           },
         ]
       }
+      business_settings: {
+        Row: {
+          address: string | null
+          bank_account_holder: string | null
+          bank_account_number: string | null
+          bank_account_type: string | null
+          bank_branch: string | null
+          bank_name: string | null
+          email: string | null
+          id: number
+          invoice_registration_number: string | null
+          owner_name: string
+          phone: string | null
+          postal_code: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          bank_account_holder?: string | null
+          bank_account_number?: string | null
+          bank_account_type?: string | null
+          bank_branch?: string | null
+          bank_name?: string | null
+          email?: string | null
+          id?: number
+          invoice_registration_number?: string | null
+          owner_name: string
+          phone?: string | null
+          postal_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          bank_account_holder?: string | null
+          bank_account_number?: string | null
+          bank_account_type?: string | null
+          bank_branch?: string | null
+          bank_name?: string | null
+          email?: string | null
+          id?: number
+          invoice_registration_number?: string | null
+          owner_name?: string
+          phone?: string | null
+          postal_code?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       classes: {
         Row: {
           created_at: string
@@ -104,6 +155,7 @@ export type Database = {
           theme_color: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_time?: string | null
@@ -132,12 +184,56 @@ export type Database = {
         }
         Relationships: []
       }
+      clients: {
+        Row: {
+          address: string | null
+          contact_person: string | null
+          created_at: string
+          email: string | null
+          honorific: string
+          id: string
+          is_active: boolean
+          name: string
+          note: string | null
+          phone: string | null
+          postal_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          contact_person?: string | null
+          created_at?: string
+          email?: string | null
+          honorific?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          note?: string | null
+          phone?: string | null
+          postal_code?: string | null
+        }
+        Update: {
+          address?: string | null
+          contact_person?: string | null
+          created_at?: string
+          email?: string | null
+          honorific?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          note?: string | null
+          phone?: string | null
+          postal_code?: string | null
+        }
+        Relationships: []
+      }
       closed_days: {
         Row: {
           closed_date: string
           id: string
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           closed_date: string
           id?: string
@@ -149,6 +245,174 @@ export type Database = {
           reason?: string | null
         }
         Relationships: []
+      }
+      document_counters: {
+        Row: {
+          doc_type: string
+          last_no: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          doc_type: string
+          last_no: number
+          year: number
+        }
+        Update: {
+          doc_type?: string
+          last_no?: number
+          year?: number
+        }
+        Relationships: []
+      }
+      document_items: {
+        Row: {
+          amount: number
+          description: string
+          document_id: string
+          id: string
+          quantity: number
+          sort_order: number
+          unit: string | null
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          description: string
+          document_id: string
+          id?: string
+          quantity?: number
+          sort_order?: number
+          unit?: string | null
+          unit_price: number
+        }
+        Update: {
+          amount?: number
+          description?: string
+          document_id?: string
+          id?: string
+          quantity?: number
+          sort_order?: number
+          unit?: string | null
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_items_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          brand: string
+          client_id: string | null
+          created_at: string
+          doc_number: string | null
+          doc_type: string
+          due_date: string | null
+          id: string
+          issue_date: string
+          issued_at: string | null
+          issuer_snapshot: Json | null
+          note: string | null
+          paid_date: string | null
+          payment_method: string | null
+          receipt_note: string | null
+          recipient_address: string | null
+          recipient_honorific: string | null
+          recipient_name: string
+          source_document_id: string | null
+          status: string
+          student_id: string | null
+          subject: string | null
+          tax_mode: string | null
+          total_amount: number
+          updated_at: string
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          brand: string
+          client_id?: string | null
+          created_at?: string
+          doc_number?: string | null
+          doc_type: string
+          due_date?: string | null
+          id?: string
+          issue_date?: string
+          issued_at?: string | null
+          issuer_snapshot?: Json | null
+          note?: string | null
+          paid_date?: string | null
+          payment_method?: string | null
+          receipt_note?: string | null
+          recipient_address?: string | null
+          recipient_honorific?: string | null
+          recipient_name: string
+          source_document_id?: string | null
+          status?: string
+          student_id?: string | null
+          subject?: string | null
+          tax_mode?: string | null
+          total_amount?: number
+          updated_at?: string
+          voided_at?: string | null
+        }
+        Update: {
+          brand?: string
+          client_id?: string | null
+          created_at?: string
+          doc_number?: string | null
+          doc_type?: string
+          due_date?: string | null
+          id?: string
+          issue_date?: string
+          issued_at?: string | null
+          issuer_snapshot?: Json | null
+          note?: string | null
+          paid_date?: string | null
+          payment_method?: string | null
+          receipt_note?: string | null
+          recipient_address?: string | null
+          recipient_honorific?: string | null
+          recipient_name?: string
+          source_document_id?: string | null
+          status?: string
+          student_id?: string | null
+          subject?: string | null
+          tax_mode?: string | null
+          total_amount?: number
+          updated_at?: string
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       lesson_records: {
         Row: {
@@ -163,6 +427,7 @@ export type Database = {
           theme: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -205,6 +470,7 @@ export type Database = {
           student_id: string
           target_month: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_paid?: boolean
@@ -248,6 +514,7 @@ export type Database = {
           smartphone_os: string | null
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           birth_date?: string | null
@@ -299,7 +566,42 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      issue_document: {
+        Args: { p_id: string }
+        Returns: {
+          brand: string
+          client_id: string | null
+          created_at: string
+          doc_number: string | null
+          doc_type: string
+          due_date: string | null
+          id: string
+          issue_date: string
+          issued_at: string | null
+          issuer_snapshot: Json | null
+          note: string | null
+          paid_date: string | null
+          payment_method: string | null
+          receipt_note: string | null
+          recipient_address: string | null
+          recipient_honorific: string | null
+          recipient_name: string
+          source_document_id: string | null
+          status: string
+          student_id: string | null
+          subject: string | null
+          tax_mode: string | null
+          total_amount: number
+          updated_at: string
+          voided_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "documents"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       [_ in never]: never
@@ -318,12 +620,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -347,11 +649,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -372,11 +674,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -397,11 +699,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -414,11 +716,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
