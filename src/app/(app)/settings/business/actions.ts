@@ -3,28 +3,22 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { nullIfEmpty, toFieldErrors } from "@/lib/form";
-
-// 空欄を許す任意項目。形の検査は入力があるときだけ行う（保存時に nullIfEmpty で null 化）。
-const optionalText = z.string().trim();
-const optionalMatching = (re: RegExp, message: string) =>
-  optionalText.refine((v) => v === "" || re.test(v), message);
+import {
+  nullIfEmpty,
+  optionalEmail,
+  optionalMatching,
+  optionalPhone,
+  optionalPostalCode,
+  optionalText,
+  toFieldErrors,
+} from "@/lib/form";
 
 const businessSchema = z.object({
   owner_name: z.string().trim().min(1, "氏名を入力してください"),
-  postal_code: optionalMatching(
-    /^\d{3}-?\d{4}$/,
-    "郵便番号は 123-4567 の形で入力してください",
-  ),
+  postal_code: optionalPostalCode,
   address: optionalText,
-  phone: optionalMatching(
-    /^[\d-]+$/,
-    "電話番号は数字とハイフンで入力してください",
-  ),
-  email: optionalMatching(
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-    "メールアドレスの形が正しくありません",
-  ),
+  phone: optionalPhone,
+  email: optionalEmail,
   bank_name: optionalText,
   bank_branch: optionalText,
   // DB の CHECK（普通・当座）と同じ。未設定は空文字で来る

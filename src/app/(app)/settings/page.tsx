@@ -10,7 +10,8 @@ const links = [
   { href: "/settings/students", label: "生徒管理" },
   { href: "/settings/classes", label: "コマ管理" },
   { href: "/settings/closed-days", label: "休講日管理" },
-  // 書類（フェーズ3）。取引先管理は画面ができる 33 で足す（main は即本番なので 404 のリンクを出さない）
+  // 書類（フェーズ3）
+  { href: "/settings/clients", label: "取引先管理" },
   { href: "/settings/business", label: "事業者情報" },
 ];
 

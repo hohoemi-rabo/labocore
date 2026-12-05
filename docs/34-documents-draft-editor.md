@@ -22,6 +22,8 @@
   - 保存は `document_items` を「全削除 → 再挿入」で置き換え、`total_amount` を更新
 - [ ] 金額計算は `src/lib/documents/amount.ts` の純関数に集約（クライアント・サーバー・印刷で共用）
 - [ ] 下書きの削除（確認ダイアログ）
+- [ ] 一覧の取引先絞り込み（`/documents?client=…`）と、取引先の詳細（`/settings/clients/[id]`）からそこへ飛ぶリンク（33 から移管）
+- [ ] 宛先の敬称は `src/lib/documents/honorifics.ts` の `HONORIFICS` を使う（33 で作成）
 - [ ] 375px で明細行が崩れない（モバイルは1行を2段組みに）
 - [ ] lint / tsc / build
 
