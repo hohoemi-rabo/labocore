@@ -1,9 +1,9 @@
-# LaboCore 実装仕様書（フェーズ1+2・as-built）
+# LaboCore 実装仕様書（フェーズ1〜3・as-built）
 
 本書は **現在本番稼働中の実装をそのまま記述した仕様書**（as-built）である。
 
-- 要件の意図・背景は [`REQUIREMENTS.md`](./REQUIREMENTS.md)（フェーズ1）と [`REQUIREMENTS_phase2.md`](./REQUIREMENTS_phase2.md)（フェーズ2）、デザインの原則は [`DESIGN.md`](./DESIGN.md) が正典。本書は「結局どう実装されているか」を一次情報（コード・DB）と突き合わせて記述する。
-- 対象範囲: フェーズ1（チケット `docs/01`〜`12`）+ フェーズ2（`docs/13`〜`28`）。**全チケット完了・本番稼働中**。
+- 要件の意図・背景は [`REQUIREMENTS.md`](./REQUIREMENTS.md)（フェーズ1）と [`REQUIREMENTS_phase2.md`](./REQUIREMENTS_phase2.md)（フェーズ2）と [`REQUIREMENTS_phase3.md`](./REQUIREMENTS_phase3.md)（フェーズ3）、デザインの原則は [`DESIGN.md`](./DESIGN.md) が正典。本書は「結局どう実装されているか」を一次情報（コード・DB）と突き合わせて記述する。
+- 対象範囲: フェーズ1（チケット `docs/01`〜`12`）+ フェーズ2（`docs/13`〜`28`）+ 運用開始後の改善（`docs/29`〜`30`）+ フェーズ3「書類」（`docs/31`〜`37`）。**本番稼働中**。
 - 本番 URL: https://labocore.vercel.app（管理画面）/ https://labocore.vercel.app/kiroku （生徒向け）
 
 ---
@@ -15,7 +15,8 @@
 - 授業中のスマホ操作（ワンタップ出欠）と PC 事務作業の両方で使う **レスポンシブ必須**アプリ（スマホ幅 375px〜想定）。
 - フェーズ1のスコープ: **出欠記録・月謝（請求額）計算・生徒台帳**。
 - フェーズ2のスコープ: **生徒向けの授業記録サイト `/kiroku`**（合言葉 → クラスえらび → クラスページ）+ 記録カードの管理・**AI 下書き生成（Gemini）**・他クラスへの複製・次回のじゅぎょう・お知らせ・PWA・**全画面のデザイン刷新**。
-- スコープ外（フェーズ3候補）: 請求書/領収書PDF、事前欠席連絡、LINE通知連携、過去データ取込、つまずきカルテ連携、生徒個別ログイン。
+- フェーズ3のスコープ: **書類（見積書・請求書・領収書）**の作成・発行・取消・変換・複製 + 取引先台帳 + 事業者情報 + A4 印刷用ページ（ブラウザの「PDFとして保存」で出力）。ブランドは AddZero / 教室 の2通り（発行者・連番は共通）。
+- スコープ外（将来候補）: 事前欠席連絡、LINE通知連携、過去データ取込、つまずきカルテ連携、生徒個別ログイン。
 
 ---
 
@@ -183,8 +184,8 @@
 
 ### 4.8 参照整合性・RLS
 
-- 全 FK は **ON DELETE 指定なし（NO ACTION）**。生徒・コマは物理削除せず論理削除（`is_active=false`）運用のため、過去の出欠・請求履歴が守られる。
-- **管理操作のポリシー（全7テーブル共通）**: 名前 `authenticated_all`・PERMISSIVE・ロール `authenticated`・コマンド `ALL`・条件 `(SELECT auth.uid()) IS NOT NULL`（USING / WITH CHECK とも）。
+- 全 FK は **ON DELETE 指定なし（NO ACTION）**（例外は `document_items.document_id` の CASCADE だけ）。生徒・コマは物理削除せず論理削除（`is_active=false`）運用のため、過去の出欠・請求履歴が守られる。
+- **管理操作のポリシー（全12テーブル共通）**: 名前 `authenticated_all`・PERMISSIVE・ロール `authenticated`・コマンド `ALL`・条件 `(SELECT auth.uid()) IS NOT NULL`（USING / WITH CHECK とも）。
   - 管理者1名運用のため所有者スコープ等は持たない。
   - `(SELECT auth.uid())` の initplan キャッシュパターンで記述（行ごとの関数呼び出しを避ける）。
 - **anon 読み取りポリシー（フェーズ2・生徒向け `/kiroku` 用）**: `/kiroku` は Supabase Auth を使わず anon ロールで読むため、**RLS がそのままセキュリティ境界**になる。
@@ -196,12 +197,105 @@
   | `lesson_records` | `anon_select_published` | `status = 'published'`（下書きは DB レベルで見えない） |
   | `announcements` | `anon_select_in_period` | `(now() AT TIME ZONE 'Asia/Tokyo')::date BETWEEN starts_on AND ends_on` |
   | `students` / `attendance_records` / `payments` | **なし** | anon 向けポリシーが1本もない = RLS が全拒否 |
+  | 書類系5テーブル（§4.9〜4.13） | **なし** | 同上。RPC 2本も `authenticated` にだけ EXECUTE を付与（anon が呼ぶと `permission denied`） |
 
   - 日付判定に `current_date` を**使わない**。DB のタイムゾーンは UTC のため、JST の 00:00〜09:00 に1日前を返し掲載期間が1日ずれる。
   - ポリシーはロール `anon` 限定。PERMISSIVE は同一ロール内でのみ OR 合成されるため、`authenticated` の権限は変わらない。
 - **⚠️ GRANT について**: `public` スキーマの DEFAULT PRIVILEGES により、**新規テーブルには `anon` へ全権限（SELECT/INSERT/UPDATE/DELETE 等）が自動付与**される。anon を止めているのは GRANT ではなく **RLS だけ**。→ 新テーブルを作るときは `create table` と `enable row level security` を**必ず同一マイグレーションに入れる**（分けるとその間だけ anon から読み書き自由になる）。
   - 補足: anon の DELETE は RLS で0行に絞られるため、PostgREST は **204 を返すが何も消えない**。ステータスコードだけで拒否判定をしないこと。
-- 参考データ規模（本番・概数）: classes 5 / students 18 / attendance_records 85 / closed_days 4 / payments 13 / lesson_records 0 / announcements 0。10〜30人規模のためパフォーマンスチューニングは不要方針。
+- 参考データ規模（本番・概数）: classes 5 / students 18 / attendance_records 85 / closed_days 4 / payments 13 / lesson_records 0 / announcements 0（2026-08 時点。以後は実運用データが増えている）。10〜30人規模のためパフォーマンスチューニングは不要方針。
+
+### 4.9 `business_settings`（事業者情報・フェーズ3）
+
+**1行だけのテーブル**（`id int PK 既定 1` + **CHECK `id = 1`**）。発行者情報の単一の置き場で、両ブランド共通。
+
+| 列 | 型 | 制約・既定 |
+|---|---|---|
+| `owner_name` | text | NOT NULL |
+| `postal_code` / `address` / `phone` / `email` | text | nullable |
+| `bank_name` / `bank_branch` / `bank_account_number` / `bank_account_holder` | text | nullable（振込先） |
+| `bank_account_type` | text | nullable, **CHECK in ('普通','当座')** |
+| `invoice_registration_number` | text | nullable, **CHECK `^T[0-9]{13}$`**。空 = 免税（`exempt`）/ 設定済み = 適格請求書（`qualified`） |
+| `updated_at` | timestamptz | NOT NULL 既定 `now()` |
+
+- 振込先は env ではなく DB に置く（RLS で authenticated のみ）。設定画面から変えられることを優先した。
+
+### 4.10 `clients`（取引先台帳・フェーズ3）
+
+| 列 | 型 | 制約・既定 |
+|---|---|---|
+| `id` | uuid | PK |
+| `name` | text | NOT NULL |
+| `honorific` | text | NOT NULL 既定 `'御中'`, **CHECK in ('御中','様')** |
+| `contact_person` / `postal_code` / `address` / `phone` / `email` / `note` | text | nullable |
+| `is_active` | bool | NOT NULL 既定 `true`（論理削除） |
+| `created_at` | timestamptz | 既定 `now()` |
+
+### 4.11 `documents`（書類の見出し・フェーズ3）
+
+| 列 | 型 | 制約・既定 |
+|---|---|---|
+| `id` | uuid | PK |
+| `doc_type` | text | NOT NULL, **CHECK in ('quote','invoice','receipt')** |
+| `brand` | text | NOT NULL, **CHECK in ('addzero','classroom')** |
+| `status` | text | NOT NULL 既定 `'draft'`, **CHECK in ('draft','issued','void')** |
+| `doc_number` | text | nullable, **UNIQUE**（発行時に `issue_document` が採番。下書きは NULL） |
+| `issue_date` | date | NOT NULL 既定 `(now() AT TIME ZONE 'Asia/Tokyo')::date` |
+| `due_date` | date | nullable（見積=有効期限 / 請求=お支払期限） |
+| `paid_date` | date | nullable（領収=受領日） |
+| `payment_method` | text | nullable, **CHECK in ('cash','bank_transfer')**（領収書のみ使う） |
+| `client_id` | uuid | nullable, **FK → clients.id** |
+| `student_id` | uuid | nullable, **FK → students.id** |
+| `recipient_name` | text | NOT NULL（下書きは空文字可。発行前チェックで弾く） |
+| `recipient_honorific` | text | nullable, **CHECK in ('御中','様')** |
+| `recipient_address` / `subject` / `receipt_note` / `note` | text | nullable（`receipt_note` が NULL なら印刷時に「{件名}代として」） |
+| `tax_mode` | text | nullable, **CHECK in ('exempt','qualified')**（発行時に固定） |
+| `issuer_snapshot` | jsonb | nullable（発行時の `to_jsonb(business_settings)`） |
+| `source_document_id` | uuid | nullable, **FK → documents.id**（変換・複製の元） |
+| `total_amount` | int | NOT NULL 既定 0（税込・円） |
+| `issued_at` / `voided_at` | timestamptz | nullable |
+| `created_at` / `updated_at` | timestamptz | 既定 `now()` |
+
+- 追加の CHECK: `documents_single_recipient_source`（`client_id` と `student_id` は同時に入れない）/ `documents_issued_snapshot`（draft 以外は `doc_number`・`tax_mode`・`issuer_snapshot`・`issued_at` が必須）/ `documents_void_has_timestamp`（void は `voided_at` 必須）。
+- インデックス: PK, UNIQUE(doc_number), `idx_documents_client`, `idx_documents_student`, `idx_documents_source`, `idx_documents_status_issue_date (status, issue_date DESC)`。
+- 削除は**下書きだけ物理削除**。発行済み・取消は控えとして残す（アプリ側で削除手段を出さない）。
+- 宛名・住所は取引先/生徒から**書類側にコピー**し、書類ごとに手直しできる（`client_id` / `student_id` は出どころの記録）。
+
+### 4.12 `document_items`（明細・フェーズ3）
+
+| 列 | 型 | 制約・既定 |
+|---|---|---|
+| `id` | uuid | PK |
+| `document_id` | uuid | NOT NULL, **FK → documents.id ON DELETE CASCADE**（全 FK で唯一の CASCADE。下書き削除で明細も消す） |
+| `sort_order` | int | NOT NULL 既定 0 |
+| `description` | text | NOT NULL |
+| `quantity` | numeric | NOT NULL 既定 1（小数2桁まで） |
+| `unit` | text | nullable（時間・式・回 など自由入力） |
+| `unit_price` | int | NOT NULL（税込・円。マイナスで値引き行） |
+| `amount` | int | NOT NULL（保存時にアプリが `amount.ts` で計算。**0 方向の切り捨て**） |
+
+- インデックス: PK, `idx_document_items_document (document_id, sort_order)`。
+- 消費税額は**保存しない**。印刷・表示時に `tax_mode` と合計から導出する（`tax.ts`）。
+
+### 4.13 `document_counters`（採番・フェーズ3）
+
+| 列 | 型 | 制約・既定 |
+|---|---|---|
+| `doc_type` | text | PK の一部, **CHECK in ('quote','invoice','receipt')** |
+| `year` | int | PK の一部（発行日の年） |
+| `last_no` | int | NOT NULL, **CHECK > 0** |
+
+- 種別×年ごとに1行。`issue_document` が `INSERT … ON CONFLICT DO UPDATE` で原子的に進める。行が無い年は最初の発行で作られる。
+- ⚠️ **本番で動作確認のために発行したら、書類を消すだけでなくカウンタも戻す**（戻さないと最初の本物の書類が 002 から始まる）。
+
+### 4.14 書類の RPC（フェーズ3）
+
+どちらも `plpgsql`・SECURITY INVOKER（RLS が効く）・`search_path=''`・EXECUTE は `authenticated` のみ。
+
+| 関数 | 中身 |
+|---|---|
+| `issue_document(p_id uuid) → documents` | 書類行を `FOR UPDATE` → draft 以外は `P0001`、書類か `business_settings` が無ければ `P0002` → カウンタを進めて `{Q\|I\|R}{年}-{連番}`（3桁ゼロ埋め・1000件目以降は桁を切り詰めない）→ `tax_mode`（登録番号の有無）・`issuer_snapshot`・`total_amount = sum(amount)`・`issued_at` を1トランザクションで確定。失敗すれば番号も巻き戻る（欠番なし） |
+| `save_document_draft(p_id uuid, p_doc jsonb, p_items jsonb)` | 下書きの見出し更新・明細の全削除→再挿入・`total_amount` 更新を1トランザクションで行う（PostgREST で分けると、削除後の挿入失敗で明細が消えたまま残る）。draft 以外は `P0001` |
 
 ---
 
@@ -215,6 +309,14 @@
 4. **月次集計は集計テーブルを持たない**: 毎回 `attendance_records` を月範囲取得して **JS で集約**（PostgREST は任意の GROUP BY を組めないため）。月キーは `lesson_date.slice(0,7)`。
 5. **休講日は出欠対象外**: 今日/対象日が `closed_days` にあれば出欠 UI を出さず「休講」表示のみ。
 6. **単価の通貨**: 円・整数（`int`）。表示は `toLocaleString('ja-JP')`。
+
+### 書類（フェーズ3）
+
+7. **番号は発行した瞬間に採番**（下書きには振らない＝欠番を作らない）。形式 `{Q|I|R}{発行日の年}-{連番3桁}`、種別ごとに毎年1から。
+8. **発行時スナップショット**: 発行と同時に発行者情報（`issuer_snapshot`）・税モード（`tax_mode`）・合計を書類に固定する。後で住所・振込先・登録番号を変えても発行済みの見た目は変わらない（単価スナップショットと同じ考え方）。下書きは**いまの**事業者情報で表示する。
+9. **発行済みは編集不可**。直すときは「取消」（`void`・番号は残す）→ 複製して出し直す。発行済み・取消は削除しない。
+10. **金額は税込の円・整数**。行の金額 = 数量 × 単価を **0 方向に切り捨て**（値引き行を floor にすると値引きが1円大きくなるため）。消費税は保存せず、適格モードのときだけ `floor(合計 × 10 / 110)` を書類ごとに1回導出する。
+11. **請求書は振込先5項目がすべて揃うまで発行できない**（Server Action 側の検査）。発行前に宛名と明細1行以上も必須（下書き保存では必須にしない）。
 
 ---
 
@@ -309,12 +411,13 @@
 
 ## 7. 画面仕様（ルーティング）
 
-route group により URL に `(auth)` `(app)` `(kiroku)` は出ない。全データ画面は動的レンダリング（`ƒ`）。
+route group により URL に `(auth)` `(app)` `(kiroku)` `(print)` は出ない。全データ画面は動的レンダリング（`ƒ`）。
 
 **共通シェル `(app)/layout.tsx`**（チケット24 で v2 化）: ルートに `appShellClass`（ダーク地 + アンビエント）、
 その中に **sticky なガラスヘッダー**（`src/components/nav/app-header.tsx`・ブランドマーク + PC はタブ）と
 **モバイルの下部タブ**（`bottom-tabs.tsx`）、本文は `max-w-[980px] px-4 py-6 md:px-8` のセンターコンテナ。
-ナビ項目は `src/components/nav/nav-items.ts`（今日 `/` / カレンダー `/calendar` / 集計 `/summary` / 記録 `/records` / 設定 `/settings`）。
+ナビ項目は `src/components/nav/nav-items.ts`（今日 `/` / カレンダー `/calendar` / 集計 `/summary` / 記録 `/records` / 書類 `/documents` / 設定 `/settings`）。
+**「書類」は `pcOnly`**（PC ヘッダーのタブだけ。モバイルの下部タブは 375px で5個が限度なので、入口は集計画面右上の「書類 ›」と設定ハブのリンク）。
 
 - **PC の左サイドバー(220px)と純黒トップバー(44px)は 24 で廃止**した（ダーク統一で面の分離が不要になったため）。
 - ⚠️ シェルのツリーに `overflow-*` / `transform` / `filter` を足さない（祖先に付くとヘッダーの `position: sticky` が黙って壊れる）。
@@ -347,7 +450,7 @@ route group により URL に `(auth)` `(app)` `(kiroku)` は出ない。全デ�
 - 記録0件 → 破線ボックスに「この月の出欠記録はありません。」
 
 ### 7.5 設定ハブ `/settings`
-- 生徒管理 / コマ管理 / 休講日管理 へのリンクリスト + ログアウトボタン。
+- 生徒管理 / コマ管理 / 休講日管理 / 書類（見積・請求・領収）/ 取引先管理 / 事業者情報 へのリンクリスト + ログアウトボタン。
 
 ### 7.6 コマ管理 `/settings/classes`（CRUD）
 - 一覧（active のみ・`weekday`→`start_time` 順）/ `new` / `[id]/edit`。共有 `ClassForm`。
@@ -386,6 +489,40 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 - **K3 `/kiroku/[classId]`（クラスページ）**: sticky ヘッダー + クラスタブ + お知らせ + 次回のじゅぎょう + 今月のよてい + 記録カード（写真・プロンプトのコピーボタン）。`copy-prompt-button.tsx` が生徒向け唯一のクライアント部品。
 - **PWA（21）**: `public/manifest.webmanifest` + `public/icons/`。`scope` / `start_url` に**末尾スラッシュを付けない**（付けると scope 指定ごと破棄され `/` に化け、管理画面まで飲み込む）。
 
+### 7.11 書類 `/documents`（フェーズ3・チケット34〜35）
+
+- **一覧 `/documents`**: 発行日の新しい順 → 作成の新しい順。絞り込みは `searchParams` の `type` / `brand` / `status` / `client`（素の `<Link>`・クライアント JS なし。不正な値は「絞り込みなし」扱い）。`?client=` は取引先詳細からのリンク用。宛名が空の下書きは「（宛名未入力）」。行全体がリンクなので変換元は文字だけ出す（リンクの入れ子を避ける）。
+- **新規 `/documents/new`**: 種別・ブランドを選んで `createDocumentDraft` → 詳細へ。既定: 発行日=今日（JST）/ 期限は `DOC_DATE_FIELDS` / 領収書の支払方法=現金 / 宛名は空文字。
+- **詳細 `/documents/[id]`**:
+  - 下書き = 編集フォーム（`document-form.tsx`）。宛先は取引先 or 生徒から流し込み（取引先は「〒郵便番号 住所」の1行・生徒は敬称「様」固定）、削除済みの取引先・生徒が選ばれた下書きでも選択肢に補う。発行日を変えると、期限が既定値のままなら追従する。合計の下に、適格モードなら「10%対象・うち消費税」のプレビュー。
+  - **未保存の変更があるあいだは発行ボタンを押せない**（編集の版を数え、保存成功時の版と比べる）。発行は DB に保存済みの内容で行う。
+  - 発行済み・取消 = 閲覧表示（宛名・件名・日付・但し書き/支払方法・明細・合計・**発行時に固定した税モード**の内訳・備考）+ 操作ボタン（取消 / 変換 / 複製 / 印刷・PDF）。ヘッダーに変換元・変換先へのリンク。
+  - 発行の確認は `[id]/issue-button.tsx`（事前チェックの失敗をダイアログ内に出すため `v2/confirm-dialog.tsx` とは別部品）。
+  - **収入印紙の注意**（`news`・印刷されない）: 領収書で合計5万円以上（`REVENUE_STAMP_THRESHOLD`）のとき、編集画面と発行済みの閲覧表示に出す。
+  - 「印刷・PDF」は全状態で出す。下書きは「保存済みの内容で印刷します」と添える。
+
+### 7.12 印刷用ページ `/documents/[id]/print`（フェーズ3・チケット36）
+
+- **`(print)` route group**（共通シェルなし・noindex の pass-through layout + `loading.tsx` / `error.tsx`）。middleware の Supabase Auth 保護は他の管理画面と同じ。
+- 構成: `page.tsx`（データ取得）/ `document-paper.tsx`（紙面・表示だけ）/ `print-toolbar.tsx`（唯一のクライアント部品。`document.fonts.ready` を待ってから `window.print()`）/ `addzero-logo.tsx`。
+- 発行者情報は `toIssuer()`（発行済み・取消 = `issuer_snapshot` / 下書き = いまの `business_settings`）。税モードも同様（`tax_mode` / `currentTaxMode`）。
+- **情報を背景色に載せない**: ブランドの帯・線は `border` で描く（ブラウザの「背景のグラフィック」がオフでも刷られる）。AddZero のロゴは名刺のアウトラインから起こしたインライン SVG の塗り（文字=深緑 `fill-current`・「o」の金=`fill-doc-gold`）。教室ブランドは文字組み。
+- 用紙は名前付きページ `@page doc { size: A4; margin: 15mm }` + `.doc-paper { page: doc }`（他の画面の印刷に影響しない）。画面表示では `body:has(.doc-paper-page)` で机の色（`doc-desk`）、印刷時は白。教室の生成りは画面だけ（`print:bg-white`）。
+- 明細が多いと2枚目へ流れ、表のヘッダーが繰り返される（行の途中で切れない）。取消は文字色の透かし（`position: fixed`・各ページに繰り返し）。
+- `<title>` が PDF の既定ファイル名になるので `generateMetadata` で `見積書_Q2026-001_株式会社◯◯御中` の形にする。
+- 紙面の文字は 13〜14px（≒10pt）。管理画面の「本文17px」は紙面には当てない。375px の画面では明細表だけ横スクロール（印刷には影響しない）。
+
+### 7.13 取引先管理 `/settings/clients`（フェーズ3・チケット33）
+
+- 一覧（active のみ・名称/担当者名のクライアント絞り込み）/ 詳細 `[id]`（書類一覧 `/documents?client=…` へのリンク）/ `new` / `[id]/edit`（削除の確認ダイアログもここ）。生徒管理と同じ CRUD の型。
+- 削除は論理削除。削除済みは一覧と宛先候補から外れ、詳細は URL 直打ちなら「削除済み」と出す。編集画面は 404。
+
+### 7.14 事業者情報 `/settings/business`（フェーズ3・チケット32）
+
+- `business_settings` の1行を編集する。保存後は redirect せず同じ画面に「✓ 保存しました」（`done`）。更新が0行なら成功扱いにせずエラー。
+- 登録番号は空白・ハイフンを除いて大文字にそろえてから `^T\d{13}$` を検査。郵便番号 `123-4567`（ハイフン任意）/ 電話は数字とハイフン / 口座番号は数字のみ。いずれも空欄可。
+- 保存時に `/settings/business` と `/documents`（layout）を再検証（下書きのプレビューはいまの事業者情報を読むため）。
+
 ---
 
 ## 8. Server Actions 一覧
@@ -409,6 +546,14 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 | 次回のじゅぎょう | `records/next-lessons/actions.ts` | FormData | `classes.next_lesson_*` の保存・クリア |
 | お知らせ CRUD | `records/announcements/actions.ts` | FormData | 掲載期間（`starts_on <= ends_on`）付きの CRUD |
 | `enterKiroku` / `forgetClass` | `(kiroku)/kiroku/actions.ts` | FormData | 合言葉の照合と Cookie 発行 / 記憶クラスの破棄。**Cookie の削除は `set(name,"",{...kirokuCookieOptions,maxAge:0})`**（`cookies().delete()` は `path=/` を見るのでこの Cookie に効かない） |
+| `updateBusinessSettings` | `settings/business/actions.ts` | FormData | 事業者情報の保存。**redirect せず**保存済みの表示を返す。0行更新はエラー。`/settings/business` と `/documents`(layout) を再検証 |
+| `createClientRecord`/`updateClientRecord`/`deactivateClientRecord` | `settings/clients/actions.ts` | FormData | 取引先 CRUD（生徒管理と同じ型・論理削除）。`/settings/clients` と `/documents` を `"layout"` で再検証 |
+| `createDocumentDraft` | `documents/actions.ts` | FormData(doc_type,brand) | 下書きを作って `/documents/[id]` へ redirect。日付の既定は `draftDates` |
+| **`saveDocumentDraft`** | 同上 | FormData（見出し + `items` の JSON） | Zod → 明細の金額を `amount.ts` でサーバー再計算 → RPC `save_document_draft`。**redirect せず `{savedAt}`** を返す（編集を続けるため）。日付をどの列に入れるかは種別を **DB から読んで**決める。`P0001` は「発行済みは編集できません」 |
+| `deleteDocumentDraft` | 同上 | FormData(id) | `status='draft'` の行だけ物理削除（明細は CASCADE）→ `/documents` |
+| **`issueDocument`** | 同上 | FormData(id) | 事前チェック（下書きか・宛名・明細1行以上・請求書なら振込先5項目）→ RPC `issue_document`。`P0001`/`P0002` を先生向けの文言に変換して `{error}`。成功で同じ詳細へ redirect |
+| `voidDocument` | 同上 | FormData(id) | `status='issued'` の行だけ `void` + `voided_at`。番号は残す |
+| **`deriveDocument`** | 同上 | FormData(id,to) | 変換（`CONVERT_TARGETS`: 見積→請求・領収 / 請求→領収。発行済みからのみ）と複製（同じ種別・取消からも可）。宛先・件名・明細・ブランドを引き継ぎ、日付は今日基準、`source_document_id` に元を入れる。但し書き・備考は**複製でだけ**引き継ぐ。領収書への変換の支払方法は 請求書から=振込 / 見積書から=現金。明細の写しに失敗したら作った下書きを消す |
 
 - CRUD 系の共通型: 失敗時 `{ fieldErrors, formError }`（Zod issues を `issue.path[0]` で手動集約）、成功時 `revalidatePath`→`redirect`。**`revalidatePath` の第2引数は `"layout"`**（既定の `"page"` はそのパスだけで配下ルートを含まない）。共通ヘルパは `src/lib/revalidate.ts`。
 - **インライン系**（`recordAttendance`/`setPayment`/`setRecordStatus`）は redirect せず結果を返す＝楽観的更新の基盤。
@@ -448,7 +593,8 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 | `src/lib/r2.ts` | `uploadImage` / `deleteImage` / `copyImage`（server-only）。URL→キーの判定は**ホスト非依存**（配信先を移しても既存 URL が壊れない） |
 | `src/lib/gemini.ts` | `generateRecordDraft` / `isGeminiConfigured` / `geminiModel` / `DEFAULT_GEMINI_MODEL` / `GeminiDraftError` / システム指示（server-only・**モデル ID とプロンプトの単一の置き場**） |
 | `src/lib/kiroku/` | `gate.ts`（Cookie 名・属性・トークン。**Edge の middleware と Node の Server Action の両方から import される純粋モジュール**）/ `classes.ts` / `schedule.ts` |
-| `src/lib/form.ts` / `records.ts` / `revalidate.ts` | `toFieldErrors` / `nullIfEmpty` / `MAX_PHOTOS` / `revalidateRecords()` / `revalidateClasses()` |
+| `src/lib/form.ts` / `records.ts` / `revalidate.ts` | `toFieldErrors` / `nullIfEmpty` / 任意項目スキーマ（`optionalText` / `optionalPostalCode` / `optionalPhone` / `optionalEmail`・取引先と事業者情報で共用）/ `MAX_PHOTOS` / `revalidateRecords()` / `revalidateClasses()` / `revalidateDocuments()` |
+| `src/lib/documents/` | 書類（フェーズ3）。`doc-types.ts`（種別・状態・支払方法のキーと表示名 / `DOC_DATE_FIELDS` / `draftDates` / `CONVERT_TARGETS` / `defaultReceiptNote` / `REVENUE_STAMP_THRESHOLD`）/ `brands.ts`（`BRANDS`・紙面のクラス名を `theme` に完全な形で持つ）/ `amount.ts`（`lineAmount` / `documentTotal` / 上限定数。数量を100分の1単位の整数にしてから掛ける）/ `tax.ts`（`taxBreakdown` / `currentTaxMode`）/ `issuer.ts`（`toIssuer` / `ISSUER_COLUMNS`）/ `honorifics.ts` |
 
 ---
 
@@ -468,6 +614,7 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 | 役割色 | `news`(琥珀・お知らせ) / `prompt`(紫・プロンプト) / `off`(ローズ・休み/エラー) / `done`(緑・完了)。**役割外への流用禁止** |
 | 影 | `shadow-elev-1〜3`（+hover）/ `shadow-well`(+focus) / `shadow-glow*`。**レシピ外の値を新造しない** |
 | 角丸 | 12 / 14 / 16 / 20 / 26 / `pill` の段階制 |
+| 紙面（フェーズ3・印刷用ページ専用） | `doc-green`(#00373a 深緑) / `doc-gold`(#bea46b 金) / `doc-cream`(#fbf9f4 生成り) / `doc-ink` / `doc-sub` / `doc-rule` / `doc-desk`。**ダークの管理画面には使わない** |
 
 ### 実装上の制約（踏むと黙って壊れるもの）
 
@@ -504,6 +651,9 @@ src/
         classes/           … page / new / [id]/edit / class-form / actions
         students/          … page / new / [id]/edit / [id](詳細) / student-form / student-search-list / no-classes-notice / actions
         closed-days/       … page / closed-day-form / actions
+        clients/           … 取引先（フェーズ3）page / new / [id](詳細) / [id]/edit / client-form / client-search-list / actions
+        business/          … 事業者情報（フェーズ3）page / business-form / actions
+      documents/           … 書類（フェーズ3）page(一覧) / actions / new / [id](詳細: document-form / issue-button / derive-buttons)
       records/             … 授業記録の管理（フェーズ2・16〜18）
         page.tsx / record-list / record-form / photo-picker / actions / new / [id]/edit
         next-lessons/      … 次回のじゅぎょう（page / list / card / actions）
@@ -512,6 +662,8 @@ src/
       layout.tsx           … metadata + force-dynamic のみ（面は各ページが敷く）
       kiroku/              … page(K1) / gate-form(client) / actions / select(K2)
         [classId]/         … page(K3) / kiroku-header / record-card / copy-prompt-button(client)
+    (print)/               … 印刷用（フェーズ3）。共通シェルなし・noindex
+      documents/[id]/print/ … page / document-paper / print-toolbar(client) / addzero-logo
     api/keepalive/route.ts … Vercel Cron
     layout.tsx / globals.css / icon.svg（管理画面のファビコン）
   components/              … yen.tsx / nav/{app-header,bottom-tabs,nav-items} / v2/{styles,form,confirm-dialog,toast}
@@ -521,6 +673,7 @@ src/
     accent.ts / form.ts / revalidate.ts / records.ts / image*.ts / r2.ts / gemini.ts
     auth/actions.ts        … signOut
     kiroku/                … gate（合言葉・純粋モジュール）/ classes（anon のクラス一覧 + periodLabels）/ schedule（今月のよてい）
+    documents/             … doc-types / brands / amount / tax / issuer / honorifics（フェーズ3）
     supabase/              … server / client / anon / middleware / database.types
   middleware.ts
 public/
@@ -536,7 +689,7 @@ tailwind.config.ts         … デザイントークン
 
 ---
 
-## 13. これから触る人への注意（フェーズ3以降）
+## 13. これから触る人への注意
 
 - **新テーブル追加時**: **`create table` と `enable row level security` + ポリシー付与を同一マイグレーションに入れる**。`public` の DEFAULT PRIVILEGES で新テーブルには anon の全権限が自動付与されるため、RLS を別マイグレーションに分けるとその間だけ anon から読み書き自由になる（§4.8 参照）。適用後は `database.types.ts` を MCP `generate_typescript_types` で**再生成**。よく検索する列にはインデックスを付ける（例: 月キー単独検索は複合 UNIQUE では効かない → 専用インデックス。`idx_payments_target_month` が前例）。
 - **新 API ルート**: middleware matcher は既定で全ルート保護。認証不要にする場合のみ `/api/keepalive` と同様に matcher から除外する。
@@ -548,5 +701,7 @@ tailwind.config.ts         … デザイントークン
 - **つまずきカルテ連携**（フェーズ2候補）: 生徒マスタの共通化が論点。現状 `students` は単一テーブルで RLS も単純なため、別プロダクトと共有する場合は認可設計の見直しが必要。
 - **既知の割り切り**: PK は UUIDv4、同一曜日に複数コマがある場合ホームは kana 順フラットリスト（グループ分けなし）、テスト自動化なし。いずれも現規模では許容。
 - **本番でしか出ないバグがある**（チケット21 の教訓）: ネイティブモジュール（sharp 等）を足したら、**デプロイ後に本番でその画面を開く**か `vercel logs` を見るまで「動いた」と言わない。ローカルの `npm start` は `node_modules` を直接見るので再現しない。
+- **書類の動作確認を本番でするとき**: 発行済みは画面から消せない。確認用の書類は SQL で消し、**`document_counters` も戻す**（§4.13）。`issue_document` を直接試すなら発行日を遠い年（2099 等）にすると本物の連番に触れない。
+- **`src/lib/` に Tailwind のクラス名を持たせるとき**: `tailwind.config.ts` の `content` に入っていないと CSS が出力されない（`./src/lib/documents/**/*.ts` を足した前例）。
 - **`npm run dev` を動かしたまま `npm run build` しない**（`.next` に開発用と本番用が混ざり `Failed to load chunk` になる）。起きたら dev を止めて `rm -rf .next`。
 ```
