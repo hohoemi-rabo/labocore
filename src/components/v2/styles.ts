@@ -85,6 +85,10 @@ export const accentButtonClass = `${buttonBase} rounded-16 bg-accent-fill shadow
 /** 主要ボタン（管理画面・スカイ固定。DESIGN §8） */
 export const skyButtonClass = `${buttonBase} ${skyFill} rounded-16 text-[17px]`;
 
+/** 副ボタン（枠線だけ・管理画面。主要ボタンの隣に並べる操作。書類の変換・複製・印刷で使う） */
+export const outlineButtonClass =
+  "flex min-h-[44px] items-center justify-center rounded-16 border border-line px-5 text-[17px] font-bold text-fg transition active:scale-95 disabled:opacity-60";
+
 /** 入口画面の主要ボタン（「開く」）。ボックス幅いっぱい・DESIGN §5 で 1.15rem = 20px */
 export const entryButtonClass = `${buttonBase} ${skyFill} w-full rounded-16 text-[20px]`;
 

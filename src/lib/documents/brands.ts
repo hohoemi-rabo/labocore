@@ -21,18 +21,21 @@ export type Brand = {
   subtitle: string | null;
   url: string;
   /**
-   * 紙面の色（名刺から採った値）。
-   * AddZero = 深緑地＋金のアクセント / 教室 = 生成り地＋深緑。
+   * 紙面の見た目（名刺から採った色）。AddZero = 深緑の帯＋金のライン / 教室 = 生成りの紙＋深緑。
+   *
+   * ⚠️ 意味のある情報を**背景色に載せない**。印刷ダイアログの「背景のグラフィック」が
+   * オフ（多くのブラウザの既定）だと背景は刷られないため、帯や線は border で描く
+   * （border は背景設定に関係なく刷られる）。文字は白地の上に置く。
    */
   theme: {
-    /** 帯・見出しなど面を塗るところ */
-    fillClass: string;
-    /** 塗った面の上に載る文字 */
-    onFillClass: string;
-    /** 合計金額・罫線などの差し色（文字） */
-    accentTextClass: string;
-    /** 差し色の罫線 */
-    accentBorderClass: string;
+    /** 紙面の最上端の帯（太い罫線） */
+    bandClass: string;
+    /** 帯の下に添える細いライン */
+    bandLineClass: string;
+    /** 合計金額の下線など差し色の罫線 */
+    accentRuleClass: string;
+    /** 画面で見るときの紙の色（印刷では常に白） */
+    paperClass: string;
   };
 };
 
@@ -44,10 +47,10 @@ export const BRANDS: Record<BrandId, Brand> = {
     subtitle: "ほほ笑みラボの業務改善サービス",
     url: "https://www.hohoemi-rabo.com/addzero",
     theme: {
-      fillClass: "bg-doc-green",
-      onFillClass: "text-doc-cream",
-      accentTextClass: "text-doc-gold",
-      accentBorderClass: "border-doc-gold",
+      bandClass: "border-t-[10px] border-doc-green",
+      bandLineClass: "border-t-2 border-doc-gold",
+      accentRuleClass: "border-doc-gold",
+      paperClass: "bg-white",
     },
   },
   classroom: {
@@ -57,10 +60,11 @@ export const BRANDS: Record<BrandId, Brand> = {
     subtitle: null,
     url: "https://www.hohoemi-rabo.com/",
     theme: {
-      fillClass: "bg-doc-cream",
-      onFillClass: "text-doc-green",
-      accentTextClass: "text-doc-green",
-      accentBorderClass: "border-doc-green",
+      bandClass: "border-t-[3px] border-doc-green",
+      bandLineClass: "border-t border-doc-green",
+      accentRuleClass: "border-doc-green",
+      // 生成りは画面だけ。印刷ではインクの節約と「背景のグラフィック」オフに備えて白（36）
+      paperClass: "bg-doc-cream print:bg-white",
     },
   },
 };

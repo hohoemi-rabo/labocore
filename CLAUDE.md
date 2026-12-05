@@ -22,8 +22,9 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 
 ### 🚧 次の作業: フェーズ3「書類（見積書・請求書・領収書）」— 計画済み・未着手（2026-12-05）
 
-- 要件は **REQUIREMENTS_phase3.md**、チケットは **`docs/31`〜`docs/37`**。**31（DB スキーマ）・32（事業者情報の設定・ブランド/税の定義）・33（取引先管理）・34（一覧と下書き編集）・35（発行・取消・変換・複製）は完了（2026-12-05）。次は 36 から番号順に**
-  - 35 の申し送り: Server Action は `documents/actions.ts` の `issueDocument` / `voidDocument` / `deriveDocument`。**未保存の変更があるあいだは発行ボタンを押せない**（発行は保存済みの内容で行う）。変換・複製の既定値は `doc-types.ts` の `draftDates` / `CONVERT_TARGETS`。「印刷・PDF」ボタンは 36 へ移管。**2タブ同時発行の確認は本番で未実施**
+- 要件は **REQUIREMENTS_phase3.md**、チケットは **`docs/31`〜`docs/37`**。**31（DB スキーマ）・32（事業者情報の設定・ブランド/税の定義）・33（取引先管理）・34（一覧と下書き編集）・35（発行・取消・変換・複製）・36（印刷用ページ）は完了（2026-12-05）。次は 37（本番確認とドキュメント同期）**
+  - 36 の申し送り: 印刷ページは `(print)` route group の `/documents/[id]/print`（共通シェルなし）。紙面は `document-paper.tsx`（表示だけ）、発行者情報は `src/lib/documents/issuer.ts` の `toIssuer()`（発行済み=`issuer_snapshot`・下書き=いまの設定）。**ブランドの帯・線は border で描き、背景色に情報を載せない**（`brands.ts` の `theme`）。用紙は `globals.css` の `@page doc`。**先生の見本 PDF 確認と iPhone / Android の実機確認は未実施**
+  - 35 の申し送り: Server Action は `documents/actions.ts` の `issueDocument` / `voidDocument` / `deriveDocument`。**未保存の変更があるあいだは発行ボタンを押せない**（発行は保存済みの内容で行う）。変換・複製の既定値は `doc-types.ts` の `draftDates` / `CONVERT_TARGETS`。「印刷・PDF」ボタンは 36 で追加済み。**2タブ同時発行の確認は本番で未実施**
   - 32 の申し送り: ブランドは `src/lib/documents/brands.ts`・税は `src/lib/documents/tax.ts`（`taxBreakdown` / `currentTaxMode`）。印刷用の色トークンは `doc-green` / `doc-gold` / `doc-cream`。設定画面は `/settings/business`
   - 34 の申し送り: 一覧 `/documents`・新規 `/documents/new`・編集 `/documents/[id]`（下書きのみ編集可）。保存は RPC `save_document_draft`（見出し+明細の置き換え+合計を1トランザクション）。金額計算は `src/lib/documents/amount.ts`（0 方向の切り捨て）、種別・日付欄は `doc-types.ts`。ナビの「書類」は `nav-items.ts` の `pcOnly`（モバイルは集計画面と設定ハブから）。**ログイン後の画面操作は本番で未確認**
   - 33 の申し送り: 取引先は `/settings/clients`（生徒管理と同じ CRUD の型）。敬称は `src/lib/documents/honorifics.ts`。郵便番号・電話・メールの任意スキーマは `src/lib/form.ts` に共通化。`/documents?client=…` のリンクは 34 へ移管

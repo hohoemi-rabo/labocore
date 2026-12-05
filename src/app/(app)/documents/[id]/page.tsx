@@ -19,6 +19,7 @@ import { Yen } from "@/components/yen";
 import { ConfirmDialog } from "@/components/v2/confirm-dialog";
 import {
   cardClass,
+  outlineButtonClass,
   sectionTitleClass,
   tricolorSmClass,
   v2CanvasClass,
@@ -94,6 +95,19 @@ export default async function DocumentPage({
           </span>
         )}
       </p>
+      {/* 印刷ページは保存済みの内容で組む（下書きの未保存の変更は載らない） */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href={`/documents/${doc.id}/print`}
+          prefetch={false}
+          className={`${outlineButtonClass} self-start`}
+        >
+          印刷・PDF
+        </Link>
+        {status === "draft" && (
+          <span className="text-[15px] text-sub">保存済みの内容で印刷します</span>
+        )}
+      </div>
       {(doc.source || derived.length > 0) && (
         <ul className="flex flex-col text-[15px] text-fg-body">
           {doc.source && (

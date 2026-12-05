@@ -77,7 +77,11 @@ export default {
         // ブランドとの対応は src/lib/documents/brands.ts が単一の置き場。
         "doc-green": "#00373a", // 深緑（AddZero の地・教室の差し色）
         "doc-gold": "#bea46b", // 金（AddZero のアクセント）
-        "doc-cream": "#fbf9f4", // 生成り（教室の地）
+        "doc-cream": "#fbf9f4", // 生成り（教室の地。印刷では白にする）
+        "doc-ink": "#1f2423", // 紙面の本文（純黒より柔らかい墨色）
+        "doc-sub": "#5c6563", // 紙面の補助テキスト（ラベル・注記）
+        "doc-rule": "#cfd4d3", // 紙面の細い罫線（明細の行区切り）
+        "doc-desk": "#d9dcdb", // 画面表示時に紙の周りへ敷く机の色（印刷されない）
       },
 
       borderRadius: {

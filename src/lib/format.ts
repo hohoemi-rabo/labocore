@@ -7,7 +7,9 @@ export const formatTimeRange = (start: string, end: string) =>
 
 // 金額を日本円表記に（DESIGN §2: カンマ区切りは toLocaleString('ja-JP')）。
 // ¥ を数字より小さく muted に見せたい表示箇所では <Yen> コンポーネントを使う。
-export const formatYen = (amount: number) => `¥${amount.toLocaleString("ja-JP")}`;
+// 負の金額（書類の値引き行）は符号を ¥ の前に出す（"¥-1,000" ではなく "-¥1,000"）
+export const formatYen = (amount: number) =>
+  `${amount < 0 ? "-" : ""}¥${Math.abs(amount).toLocaleString("ja-JP")}`;
 
 // "2026-07" → "2026年7月"
 export const formatMonthJa = (ym: string) => {

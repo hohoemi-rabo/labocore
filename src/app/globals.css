@@ -22,3 +22,28 @@
     line-height: 1.47;
   }
 }
+
+/* ── 書類の印刷ページ（フェーズ3・チケット36）──────────────
+   body は全画面でダーク（上の base）なので、紙面ページのときだけ机の色に差し替える。
+   印刷時は白（「背景のグラフィック」オンでも黒い面が刷られないように）。 */
+@layer base {
+  body:has(.doc-paper-page) {
+    @apply bg-doc-desk text-doc-ink;
+  }
+
+  @media print {
+    body:has(.doc-paper-page) {
+      @apply bg-white;
+    }
+  }
+}
+
+/* 用紙と余白は名前付きページで書類の紙面だけに当てる（他の画面の印刷を変えない）。 */
+@page doc {
+  size: A4;
+  margin: 15mm;
+}
+
+.doc-paper {
+  page: doc;
+}
