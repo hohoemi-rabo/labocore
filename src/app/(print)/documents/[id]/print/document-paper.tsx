@@ -185,10 +185,9 @@ export function DocumentPaper({
           <address className="flex flex-col gap-1 not-italic sm:items-end sm:text-right print:items-end print:text-right">
             {brand.id === "addzero" ? (
               // 名刺と同じく副題を上に、ロゴを下に組む。副題は名刺では淡い金（#d7ce9a）だが、
-              // 深緑の地向けの明るさで白い紙では消えてしまうため、金を暗くした doc-gold-deep にする（先生と決定。
-              // 線やロゴの「o」は doc-gold のまま。小さな文字だけ暗くして読みやすくしている）
+              // 深緑の地向けの明るさで白い紙では消えてしまうため、ロゴの「o」と同じ金にする（先生と決定）
               <>
-                {brand.subtitle && <p className="text-[12px] font-bold text-doc-gold-deep">{brand.subtitle}</p>}
+                {brand.subtitle && <p className="text-[12px] font-bold text-doc-gold">{brand.subtitle}</p>}
                 <AddZeroLogo className="h-[26px] w-auto text-doc-green" />
               </>
             ) : (

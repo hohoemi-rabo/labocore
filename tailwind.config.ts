@@ -77,7 +77,6 @@ export default {
         // ブランドとの対応は src/lib/documents/brands.ts が単一の置き場。
         "doc-green": "#00373a", // 深緑（AddZero の地・教室の差し色）
         "doc-gold": "#bea46b", // 金（AddZero のアクセント）
-        "doc-gold-deep": "#8e7b50", // 暗い金（白い紙の上の小さな金の文字。doc-gold を 75% に暗くした値）
         "doc-cream": "#fbf9f4", // 生成り（教室の地。印刷では白にする）
         "doc-ink": "#1f2423", // 紙面の本文（純黒より柔らかい墨色）
         "doc-sub": "#5c6563", // 紙面の補助テキスト（ラベル・注記）
