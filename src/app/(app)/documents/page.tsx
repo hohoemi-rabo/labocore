@@ -7,6 +7,7 @@ import {
   DOC_STATUS_LABELS,
   DOC_TYPES,
   DOC_TYPE_LABELS,
+  docRefLabel,
   isDocStatus,
   isDocType,
 } from "@/lib/documents/doc-types";
@@ -100,7 +101,7 @@ export default async function DocumentsPage({
   let query = supabase
     .from("documents")
     .select(
-      "id, doc_type, brand, status, doc_number, recipient_name, recipient_honorific, subject, total_amount, issue_date",
+      "id, doc_type, brand, status, doc_number, recipient_name, recipient_honorific, subject, total_amount, issue_date, source:source_document_id(doc_type, doc_number)",
     )
     .order("issue_date", { ascending: false })
     .order("created_at", { ascending: false });
@@ -234,6 +235,14 @@ export default async function DocumentsPage({
                         <p className="truncate text-[15px] text-fg-body">
                           {d.subject ?? <span className="text-sub">件名なし</span>}
                         </p>
+                        {/* 行全体が詳細へのリンクなので、変換元は文字だけ（リンクの入れ子を作らない）。
+                            変換元・変換先へのリンクは詳細画面にある */}
+                        {d.source && (
+                          <p className="truncate text-[14px] tabular-nums text-sub">
+                            {docRefLabel(d.source)}
+                            {d.source.doc_type === d.doc_type ? " の複製" : " から作成"}
+                          </p>
+                        )}
                       </div>
                       <div className="flex-none text-right">
                         <p className="text-[19px] font-black text-fg">

@@ -9,10 +9,15 @@ import { todayJst } from "@/lib/format";
 import { BRAND_IDS } from "@/lib/documents/brands";
 import { HONORIFICS } from "@/lib/documents/honorifics";
 import {
+  CONVERT_TARGETS,
   DOC_DATE_FIELDS,
   DOC_TYPES,
+  DOC_TYPE_LABELS,
   PAYMENT_METHODS,
+  draftDates,
   isDocType,
+  type DocType,
+  type PaymentMethod,
 } from "@/lib/documents/doc-types";
 import {
   MAX_AMOUNT,
@@ -47,8 +52,6 @@ export async function createDocumentDraft(
   }
 
   const { doc_type, brand } = parsed.data;
-  const issueDate = todayJst();
-  const dateField = DOC_DATE_FIELDS[doc_type];
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -58,9 +61,7 @@ export async function createDocumentDraft(
       brand,
       // 宛名は NOT NULL。下書きの段階では空で始め、発行前（35）に必須チェックする
       recipient_name: "",
-      issue_date: issueDate,
-      due_date: dateField.column === "due_date" ? dateField.defaultFrom(issueDate) : null,
-      paid_date: dateField.column === "paid_date" ? dateField.defaultFrom(issueDate) : null,
+      ...draftDates(doc_type, todayJst()),
       // 領収書は現金で受け取ることが多い（教室の単発サポートなど）。フォームで変えられる
       payment_method: doc_type === "receipt" ? "cash" : null,
     })
@@ -269,4 +270,186 @@ export async function deleteDocumentDraft(formData: FormData) {
 
   revalidateDocuments();
   redirect("/documents");
+}
+
+// ---- 発行（採番・スナップショット） ----
+// 番号・税モード・発行者情報のスナップショットは RPC `issue_document` が1トランザクションで確定する（31）。
+// ここでは RPC では見ない「発行してよい中身か」を、先生に分かる文言で先に確かめる。
+
+export type IssueDocumentState = { error?: string };
+
+/** 請求書に印字する振込先。どれか1つでも欠けていたら請求書は発行させない */
+const BANK_FIELDS = [
+  "bank_name",
+  "bank_branch",
+  "bank_account_type",
+  "bank_account_number",
+  "bank_account_holder",
+] as const;
+
+export async function issueDocument(
+  _prevState: IssueDocumentState,
+  formData: FormData,
+): Promise<IssueDocumentState> {
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "対象の書類が特定できませんでした。" };
+
+  const supabase = await createClient();
+  const [{ data: doc }, { count: itemCount, error: itemsError }, { data: settings }] =
+    await Promise.all([
+      supabase
+        .from("documents")
+        .select("doc_type, status, recipient_name")
+        .eq("id", id)
+        .maybeSingle(),
+      supabase
+        .from("document_items")
+        .select("id", { count: "exact", head: true })
+        .eq("document_id", id),
+      supabase
+        .from("business_settings")
+        .select("bank_name, bank_branch, bank_account_type, bank_account_number, bank_account_holder")
+        .eq("id", 1)
+        .maybeSingle(),
+    ]);
+
+  if (!doc || itemsError) return { error: "対象の書類が見つかりませんでした。" };
+  if (doc.status !== "draft") {
+    return { error: "この書類はすでに発行されています。画面を開き直してください。" };
+  }
+  // 下書きの保存では宛名・明細を必須にしていない（途中保存できるように・34）ので、ここで止める
+  if (!doc.recipient_name.trim()) {
+    return { error: "宛名が入っていません。宛名を入れて保存してから発行してください。" };
+  }
+  if (!itemCount) {
+    return { error: "明細がありません。1行以上入れて保存してから発行してください。" };
+  }
+  if (doc.doc_type === "invoice" && !BANK_FIELDS.every((f) => settings?.[f])) {
+    return {
+      error:
+        "振込先が設定されていないため、請求書を発行できません。設定の「事業者情報」で振込先を入れてください。",
+    };
+  }
+
+  const { error } = await supabase.rpc("issue_document", { p_id: id });
+  if (error) {
+    // P0001 = draft 以外（別タブで発行済み）/ P0002 = 書類か事業者情報が無い（31 の実装メモ）
+    if (error.code === "P0001") {
+      return { error: "この書類はすでに発行されています。画面を開き直してください。" };
+    }
+    if (error.code === "P0002") {
+      return { error: "書類または事業者情報が見つかりませんでした。設定の「事業者情報」を確認してください。" };
+    }
+    return { error: "発行に失敗しました。時間をおいて再度お試しください。" };
+  }
+
+  revalidateDocuments();
+  redirect(`/documents/${id}`);
+}
+
+// ---- 取消 ----
+// 発行済みだけを取消にする。番号はそのまま残し（欠番にしない）、一覧にも残す（REQUIREMENTS_phase3 §4）。
+
+export async function voidDocument(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  const now = new Date().toISOString();
+  const supabase = await createClient();
+  await supabase
+    .from("documents")
+    .update({ status: "void", voided_at: now, updated_at: now })
+    .eq("id", id)
+    .eq("status", "issued");
+
+  revalidateDocuments();
+  redirect(`/documents/${id}`);
+}
+
+// ---- 変換・複製 ----
+// 発行済み（複製は取消も）の書類から新しい下書きを作る。元の書類は一切書き換えない。
+// - 変換: 種別を変える（見積 → 請求・領収 / 請求 → 領収）。宛先・件名・明細・ブランドを引き継ぐ
+// - 複製: 同じ種別。取消した書類を出し直す用途もあるので、備考・但し書きまで引き継ぐ
+// どちらも `source_document_id` に元の書類を入れ、日付は今日を基準に振り直す。
+
+export type DeriveDocumentState = { error?: string };
+
+/** 変換先が領収書のときの支払方法の既定（請求書からなら振込、ほかは現金） */
+function derivedPaymentMethod(
+  from: DocType,
+  to: DocType,
+  sourceMethod: string | null,
+): PaymentMethod | null {
+  if (to !== "receipt") return null;
+  if (from === "receipt") return (sourceMethod as PaymentMethod | null) ?? null;
+  return from === "invoice" ? "bank_transfer" : "cash";
+}
+
+export async function deriveDocument(
+  _prevState: DeriveDocumentState,
+  formData: FormData,
+): Promise<DeriveDocumentState> {
+  const id = String(formData.get("id") ?? "");
+  const to = formData.get("to");
+  if (!id || !isDocType(to)) return { error: "操作を特定できませんでした。画面を開き直してください。" };
+
+  const supabase = await createClient();
+  const [{ data: source }, { data: items, error: itemsError }] = await Promise.all([
+    supabase.from("documents").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("document_items")
+      .select("sort_order, description, quantity, unit, unit_price, amount")
+      .eq("document_id", id)
+      .order("sort_order"),
+  ]);
+  if (!source || !isDocType(source.doc_type) || itemsError) {
+    return { error: "元の書類が見つかりませんでした。" };
+  }
+
+  const from = source.doc_type;
+  const isDuplicate = from === to;
+  if (isDuplicate ? source.status === "draft" : source.status !== "issued") {
+    return { error: "この書類からは作成できません。画面を開き直してください。" };
+  }
+  if (!isDuplicate && !CONVERT_TARGETS[from].includes(to)) {
+    return { error: `${DOC_TYPE_LABELS[from]}から${DOC_TYPE_LABELS[to]}は作れません。` };
+  }
+
+  const { data: created, error: insertError } = await supabase
+    .from("documents")
+    .insert({
+      doc_type: to,
+      brand: source.brand,
+      ...draftDates(to, todayJst()),
+      client_id: source.client_id,
+      student_id: source.student_id,
+      recipient_name: source.recipient_name,
+      recipient_honorific: source.recipient_honorific,
+      recipient_address: source.recipient_address,
+      subject: source.subject,
+      payment_method: derivedPaymentMethod(from, to, source.payment_method),
+      // 但し書き・備考は書類の種類に結びついた文言なので、変換では引き継がない
+      receipt_note: isDuplicate ? source.receipt_note : null,
+      note: isDuplicate ? source.note : null,
+      source_document_id: source.id,
+    })
+    .select("id")
+    .single();
+  if (insertError || !created) {
+    return { error: "作成に失敗しました。時間をおいて再度お試しください。" };
+  }
+
+  if (items && items.length > 0) {
+    const { error } = await supabase
+      .from("document_items")
+      .insert(items.map((i) => ({ ...i, document_id: created.id })));
+    if (error) {
+      // 明細の無い下書きを残さない（見出しだけの写しは紛らわしい）
+      await supabase.from("documents").delete().eq("id", created.id).eq("status", "draft");
+      return { error: "明細の写しに失敗しました。時間をおいて再度お試しください。" };
+    }
+  }
+
+  revalidateDocuments();
+  redirect(`/documents/${created.id}`);
 }

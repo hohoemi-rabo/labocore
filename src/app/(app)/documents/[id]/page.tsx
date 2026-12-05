@@ -1,20 +1,30 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateJa } from "@/lib/format";
+import { formatDateJa, jstDateOf } from "@/lib/format";
 import { BRANDS, isBrandId } from "@/lib/documents/brands";
 import {
   DOC_DATE_FIELDS,
   DOC_STATUS_LABELS,
   DOC_TYPE_LABELS,
+  PAYMENT_METHOD_LABELS,
+  REVENUE_STAMP_THRESHOLD,
+  defaultReceiptNote,
+  docRefLabel,
   isDocStatus,
   isDocType,
 } from "@/lib/documents/doc-types";
-import { currentTaxMode } from "@/lib/documents/tax";
+import { currentTaxMode, taxBreakdown, type TaxMode } from "@/lib/documents/tax";
 import { Yen } from "@/components/yen";
 import { ConfirmDialog } from "@/components/v2/confirm-dialog";
-import { cardClass, tricolorSmClass, v2CanvasClass } from "@/components/v2/styles";
-import { deleteDocumentDraft } from "../actions";
+import {
+  cardClass,
+  sectionTitleClass,
+  tricolorSmClass,
+  v2CanvasClass,
+} from "@/components/v2/styles";
+import { deleteDocumentDraft, voidDocument } from "../actions";
+import { DeriveButtons } from "./derive-buttons";
 import { DocumentForm, type RecipientOption } from "./document-form";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +46,14 @@ export default async function DocumentPage({
 
   const supabase = await createClient();
   const [{ data: doc }, { data: items }] = await Promise.all([
-    supabase.from("documents").select("*").eq("id", id).maybeSingle(),
+    // 変換元（source）と、この書類から作った書類（derived）も一緒に取る（自己参照の FK）
+    supabase
+      .from("documents")
+      .select(
+        "*, source:source_document_id(id, doc_type, doc_number), derived:documents!source_document_id(id, doc_type, doc_number, status, created_at)",
+      )
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("document_items")
       .select("description, quantity, unit, unit_price, amount")
@@ -51,6 +68,7 @@ export default async function DocumentPage({
   const status = isDocStatus(doc.status) ? doc.status : "draft";
   const dateField = DOC_DATE_FIELDS[docType];
   const docDate = doc[dateField.column];
+  const derived = [...(doc.derived ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
   const header = (
     <div className="mb-6 flex flex-col gap-4">
@@ -76,24 +94,81 @@ export default async function DocumentPage({
           </span>
         )}
       </p>
+      {(doc.source || derived.length > 0) && (
+        <ul className="flex flex-col text-[15px] text-fg-body">
+          {doc.source && (
+            <li>
+              <Link
+                href={`/documents/${doc.source.id}`}
+                className="inline-flex min-h-[44px] items-center gap-1 font-bold text-accent"
+              >
+                {docRefLabel(doc.source)}
+              </Link>
+              {doc.source.doc_type === docType ? " の複製" : " から作成"}
+            </li>
+          )}
+          {derived.map((d) => (
+            <li key={d.id}>
+              <Link
+                href={`/documents/${d.id}`}
+                className="inline-flex min-h-[44px] items-center gap-1 font-bold text-accent"
+              >
+                → {docRefLabel(d)}
+              </Link>
+              {d.status === "void" ? "（取消）" : ""} を作成済み
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 
-  // 発行済み・取消は編集できない。発行・取消・変換・複製・印刷の操作は 35・36 で足す
+  // 発行済み・取消は閲覧だけ。直したいときは取消して複製から出し直す（REQUIREMENTS_phase3 §4）
   if (status !== "draft") {
+    // 税モードは発行時に固定した値を使う（いまの事業者情報からは求めない）
+    const taxMode: TaxMode = doc.tax_mode === "qualified" ? "qualified" : "exempt";
+    const breakdown = taxBreakdown(doc.total_amount, taxMode);
+    const receiptNote =
+      docType === "receipt" ? (doc.receipt_note ?? defaultReceiptNote(doc.subject)) : null;
+    const paymentMethod =
+      doc.payment_method === "cash" || doc.payment_method === "bank_transfer"
+        ? PAYMENT_METHOD_LABELS[doc.payment_method]
+        : null;
+
     return (
       <div className={v2CanvasClass}>
         <div className="mx-auto max-w-[680px]">
           {header}
-          <div className={`${cardClass} flex flex-col gap-3 px-5 py-5`}>
-            <p className="text-[19px] font-black">
-              {doc.recipient_name} {doc.recipient_honorific}
+
+          {status === "void" && (
+            <p className="mb-6 rounded-12 border border-off-line bg-off-surface px-4 py-3 text-[17px] leading-jp text-off">
+              この書類は取消済みです
+              {doc.voided_at && `（${formatDateJa(jstDateOf(doc.voided_at))}）`}。
+              出し直すときは「複製」から新しい下書きを作ってください。
             </p>
-            {doc.subject && <p className="text-fg-body">{doc.subject}</p>}
+          )}
+
+          <div className={`${cardClass} flex flex-col gap-3 px-5 py-5`}>
+            <div>
+              <p className="text-[19px] font-black">
+                {doc.recipient_name} {doc.recipient_honorific}
+              </p>
+              {doc.recipient_address && (
+                <p className="text-[15px] text-fg-body">{doc.recipient_address}</p>
+              )}
+            </div>
+            {doc.subject && <p className="text-fg-body">件名: {doc.subject}</p>}
             <p className="text-[15px] tabular-nums text-sub">
               発行日 {formatDateJa(doc.issue_date)}
               {docDate && `・${dateField.label} ${formatDateJa(docDate)}`}
             </p>
+            {(receiptNote || paymentMethod) && (
+              <p className="text-[15px] text-fg-body">
+                {receiptNote && <>但し {receiptNote}</>}
+                {receiptNote && paymentMethod && "・"}
+                {paymentMethod && <>お支払方法 {paymentMethod}</>}
+              </p>
+            )}
             <ul className="flex flex-col gap-1 border-t border-line pt-3">
               {(items ?? []).map((item, i) => (
                 <li key={i} className="flex justify-between gap-3 text-[17px]">
@@ -110,10 +185,51 @@ export default async function DocumentPage({
                 </li>
               ))}
             </ul>
-            <p className="border-t border-line pt-3 text-right text-[23px] font-black tabular-nums">
-              <Yen amount={doc.total_amount} />
-            </p>
+            <div className="flex flex-col items-end gap-1 border-t border-line pt-3">
+              <p className="text-[23px] font-black tabular-nums">
+                <Yen amount={doc.total_amount} />
+              </p>
+              {breakdown.mode === "qualified" && (
+                <p className="text-[14px] tabular-nums text-sub">
+                  10%対象 <Yen amount={breakdown.taxableTotal} />（うち消費税 <Yen amount={breakdown.tax} />）
+                </p>
+              )}
+            </div>
+            {doc.note && (
+              <p className="whitespace-pre-wrap break-words border-t border-line pt-3 text-[15px] text-fg-body">
+                {doc.note}
+              </p>
+            )}
           </div>
+
+          {docType === "receipt" && status === "issued" && doc.total_amount >= REVENUE_STAMP_THRESHOLD && (
+            <p className="mt-4 rounded-12 border border-news-line px-4 py-3 text-[15px] leading-jp text-news">
+              5万円以上の領収書を紙で渡すときは収入印紙が必要です（PDF をメールや LINE で渡すなら不要）。
+            </p>
+          )}
+
+          <section className="mt-8 flex flex-col gap-3">
+            <h2 className={sectionTitleClass}>この書類から作る</h2>
+            <DeriveButtons
+              key={doc.id}
+              documentId={doc.id}
+              docType={docType}
+              canConvert={status === "issued"}
+            />
+          </section>
+
+          {status === "issued" && (
+            <div className="mt-10 flex flex-wrap gap-3 border-t border-line pt-6">
+              <ConfirmDialog
+                triggerLabel="この書類を取消"
+                title={`${doc.doc_number} を取消しますか？`}
+                message="取消した書類は一覧に残り、再発行はできません。出し直すときは複製から新しい下書きを作ります。"
+                confirmLabel="取消する"
+                action={voidDocument}
+                hidden={{ id: doc.id }}
+              />
+            </div>
+          )}
         </div>
       </div>
     );

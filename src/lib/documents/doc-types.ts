@@ -59,3 +59,36 @@ export function defaultReceiptNote(subject: string | null | undefined): string {
   const s = subject?.trim();
   return s ? `${s}代として` : "";
 }
+
+/**
+ * 新しい下書きの日付欄の既定値（新規作成・変換・複製で共用）。
+ * 発行日は呼び出し側が渡す（通常は今日 JST）。
+ */
+export function draftDates(docType: DocType, issueDate: string) {
+  const field = DOC_DATE_FIELDS[docType];
+  const value = field.defaultFrom(issueDate);
+  return {
+    issue_date: issueDate,
+    due_date: field.column === "due_date" ? value : null,
+    paid_date: field.column === "paid_date" ? value : null,
+  };
+}
+
+/**
+ * 発行済みの書類から変換できる先（見積 → 請求・領収 / 請求 → 領収）。
+ * 逆向き（請求 → 見積など）は業務上ないので出さない。同じ種別への写しは「複製」で行う。
+ */
+export const CONVERT_TARGETS: Record<DocType, readonly DocType[]> = {
+  quote: ["invoice", "receipt"],
+  invoice: ["receipt"],
+  receipt: [],
+};
+
+/** 領収書で収入印紙が要る金額（紙で渡す場合。REQUIREMENTS_phase3 §7） */
+export const REVENUE_STAMP_THRESHOLD = 50_000;
+
+/** 書類を短く指す表示（「見積書 Q2026-001」。未発行なら「見積書（下書き）」） */
+export function docRefLabel(ref: { doc_type: string; doc_number: string | null }): string {
+  const type = isDocType(ref.doc_type) ? DOC_TYPE_LABELS[ref.doc_type] : ref.doc_type;
+  return ref.doc_number ? `${type} ${ref.doc_number}` : `${type}（下書き）`;
+}
