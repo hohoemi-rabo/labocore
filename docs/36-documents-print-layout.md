@@ -36,3 +36,8 @@
 
 - **ロゴ画像はもともと存在しない**（先生確認済み 2026-12-05）。文字組みで完結させ、画像差し込みの仕組みは作らない
 - 角印は後日（R2 or `public/` の画像・REQUIREMENTS_phase3 §2 で今回は除外）
+
+## 34 からの申し送り
+
+- 領収書の但し書き（`receipt_note`）は空欄なら null で保存されている。印刷では `defaultReceiptNote(subject)`（`src/lib/documents/doc-types.ts`）で「{件名}代として」を出す
+- 明細の金額は `document_items.amount`（保存時に `amount.ts` で計算済み）をそのまま使う。表示名は `DOC_TYPE_LABELS` / `PAYMENT_METHOD_LABELS` / `DOC_DATE_FIELDS[種別].label`

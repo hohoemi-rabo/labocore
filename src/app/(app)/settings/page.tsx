@@ -10,7 +10,8 @@ const links = [
   { href: "/settings/students", label: "生徒管理" },
   { href: "/settings/classes", label: "コマ管理" },
   { href: "/settings/closed-days", label: "休講日管理" },
-  // 書類（フェーズ3）
+  // 書類（フェーズ3）。モバイルの下部タブに「書類」は無いので、ここが入口の1つ（34）
+  { href: "/documents", label: "書類（見積・請求・領収）" },
   { href: "/settings/clients", label: "取引先管理" },
   { href: "/settings/business", label: "事業者情報" },
 ];

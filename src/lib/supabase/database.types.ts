@@ -602,6 +602,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_document_draft: {
+        Args: { p_doc: Json; p_id: string; p_items: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

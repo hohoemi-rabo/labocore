@@ -63,6 +63,17 @@ export default async function ClientDetailPage({
         )}
       </div>
 
+      {/* この取引先あての書類（34）。削除済みの取引先でも過去の書類は見られるようにする */}
+      <Link
+        href={`/documents?client=${client.id}`}
+        className="flex min-h-[56px] items-center justify-between rounded-20 border border-line bg-card px-5 text-[17px] font-bold text-fg shadow-elev-2 transition active:scale-[.99]"
+      >
+        <span>この取引先の書類</span>
+        <span aria-hidden className="text-sub">
+          ›
+        </span>
+      </Link>
+
       <section className="flex flex-col gap-4">
         <h2 className={sectionTitleClass}>宛名</h2>
         <div className={cardClass}>

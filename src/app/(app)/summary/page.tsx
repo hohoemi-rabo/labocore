@@ -109,6 +109,13 @@ export default async function SummaryPage({
       <div className="mb-6 flex items-center gap-3">
         <h1 className="text-[23px] font-black tracking-[.02em]">月次集計</h1>
         <div className={`${tricolorSmClass} flex-none`} aria-hidden />
+        {/* 書類（見積・請求・領収）への入口。モバイルの下部タブに「書類」は無いため（34） */}
+        <Link
+          href="/documents"
+          className="ml-auto flex min-h-[44px] flex-none items-center rounded-12 border border-line bg-white/[0.04] px-4 text-[15px] font-bold text-fg transition active:scale-95"
+        >
+          書類 ›
+        </Link>
       </div>
 
       {/* 請求額のヒーロー（DESIGN §8: アクセントの radial グローを持つ大型カード）。

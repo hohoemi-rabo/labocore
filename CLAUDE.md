@@ -22,8 +22,9 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 
 ### 🚧 次の作業: フェーズ3「書類（見積書・請求書・領収書）」— 計画済み・未着手（2026-12-05）
 
-- 要件は **REQUIREMENTS_phase3.md**、チケットは **`docs/31`〜`docs/37`**。**31（DB スキーマ）・32（事業者情報の設定・ブランド/税の定義）・33（取引先管理）は完了（2026-12-05）。次は 34 から番号順に**
+- 要件は **REQUIREMENTS_phase3.md**、チケットは **`docs/31`〜`docs/37`**。**31（DB スキーマ）・32（事業者情報の設定・ブランド/税の定義）・33（取引先管理）・34（一覧と下書き編集）は完了（2026-12-05）。次は 35 から番号順に**
   - 32 の申し送り: ブランドは `src/lib/documents/brands.ts`・税は `src/lib/documents/tax.ts`（`taxBreakdown` / `currentTaxMode`）。印刷用の色トークンは `doc-green` / `doc-gold` / `doc-cream`。設定画面は `/settings/business`
+  - 34 の申し送り: 一覧 `/documents`・新規 `/documents/new`・編集 `/documents/[id]`（下書きのみ編集可）。保存は RPC `save_document_draft`（見出し+明細の置き換え+合計を1トランザクション）。金額計算は `src/lib/documents/amount.ts`（0 方向の切り捨て）、種別・日付欄は `doc-types.ts`。ナビの「書類」は `nav-items.ts` の `pcOnly`（モバイルは集計画面と設定ハブから）。**ログイン後の画面操作は本番で未確認**
   - 33 の申し送り: 取引先は `/settings/clients`（生徒管理と同じ CRUD の型）。敬称は `src/lib/documents/honorifics.ts`。郵便番号・電話・メールの任意スキーマは `src/lib/form.ts` に共通化。`/documents?client=…` のリンクは 34 へ移管
   - 31 の申し送り: 採番は `issue_document(p_id)` RPC（エラーコード 対象なし=`P0002` / draft 以外=`P0001`）。`payment_method` は `cash` / `bank_transfer`。振込先未設定での請求書ストップはアプリ側（35）。細目は `docs/31` の実装メモ
 - 要点: AddZero は別会社ではなく**ほほ笑みラボのサービスの一つ**。発行者・連番・事業者情報は共通で、書類の見た目（ブランド）だけ AddZero / 教室 の2通り

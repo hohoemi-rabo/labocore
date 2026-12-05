@@ -24,3 +24,11 @@ export function revalidateClasses() {
   revalidatePath("/settings/classes");
   revalidateRecords();
 }
+
+/**
+ * 書類の変更（34〜）。一覧・詳細・印刷用ページ（36）がすべて /documents 配下にある。
+ * 取引先の詳細には書類一覧へのリンクしか無い（件数などは出していない）ので対象にしない。
+ */
+export function revalidateDocuments() {
+  revalidatePath("/documents", "layout");
+}

@@ -76,7 +76,7 @@ export function AppHeader() {
         </Link>
 
         {/* 片軸を auto にすると もう片軸も clip され、アクティブタブのグローが切れる。
-            5タブ + 生徒ページで実測 700px 弱なので 980px に収まる。overflow は付けない。 */}
+            6タブ（34 で「書類」を追加）+ 生徒ページでも 980px に収まる。overflow は付けない。 */}
         <nav
           aria-label="メニュー"
           className="ml-auto hidden items-center gap-2 md:flex"

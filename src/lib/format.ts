@@ -63,3 +63,23 @@ export const formatDateWithWeekday = (date: string) => {
   const [, m, d] = date.split("-").map(Number);
   return `${m}月${d}日（${WEEKDAY_LABELS[weekdayOf(date)]}）`;
 };
+
+// "2026-01-31" を N ヶ月ずらす。移動先の月に同じ日が無ければ月末に丸める（1/31 + 1 → 2/28）。
+// 見積書の有効期限（発行日から1か月）などに使う。UTC 基準で tz 非依存。
+export const addMonthsClamped = (date: string, months: number) => {
+  const [y, m, d] = date.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  const t = new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay)));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    t.getUTCDate(),
+  ).padStart(2, "0")}`;
+};
+
+// "2026-02-10" → その月の末日 "2026-02-28"。請求書のお支払期限（翌月末）に使う。
+export const endOfMonth = (date: string) => {
+  const [y, m] = date.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m, 0));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    t.getUTCDate(),
+  ).padStart(2, "0")}`;
+};

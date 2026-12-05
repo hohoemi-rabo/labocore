@@ -14,6 +14,10 @@ const fieldBase =
 
 export const inputClass = `${fieldBase} h-11 px-4 text-[17px]`;
 export const selectClass = `${fieldBase} h-11 px-4 text-[17px]`;
+/**
+ * 表の1セル分の入力欄（書類の明細）。375px で3つ横に並べるため左右の余白だけ詰める。
+ */
+export const cellInputClass = `${fieldBase} h-11 px-3 text-[17px]`;
 export const textareaClass = `${fieldBase} min-h-[120px] px-4 py-3 text-[17px] leading-jp`;
 
 /**

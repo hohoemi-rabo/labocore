@@ -15,6 +15,8 @@ export type Brand = {
   id: BrandId;
   /** 発行者欄・管理画面で使う表示名 */
   name: string;
+  /** 管理画面のタブ・一覧で使う短い名前（教室の正式名は長くて 375px のタブに収まらない） */
+  shortName: string;
   /** 表示名の下に添える副題（無ければ出さない） */
   subtitle: string | null;
   url: string;
@@ -38,6 +40,7 @@ export const BRANDS: Record<BrandId, Brand> = {
   addzero: {
     id: "addzero",
     name: "AddZero",
+    shortName: "AddZero",
     subtitle: "ほほ笑みラボの業務改善サービス",
     url: "https://www.hohoemi-rabo.com/addzero",
     theme: {
@@ -50,6 +53,7 @@ export const BRANDS: Record<BrandId, Brand> = {
   classroom: {
     id: "classroom",
     name: "パソコン・スマホ ほほ笑みラボ",
+    shortName: "教室",
     subtitle: null,
     url: "https://www.hohoemi-rabo.com/",
     theme: {
