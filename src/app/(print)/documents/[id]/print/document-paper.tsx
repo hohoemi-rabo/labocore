@@ -10,6 +10,7 @@ import {
 } from "@/lib/documents/doc-types";
 import type { Issuer } from "@/lib/documents/issuer";
 import { taxBreakdown, type TaxMode } from "@/lib/documents/tax";
+import { AddZeroLogo } from "./addzero-logo";
 
 // 書類の A4 紙面（チケット36・REQUIREMENTS_phase3 §3・§6）。データ取得を持たない表示だけの部品。
 //
@@ -182,8 +183,18 @@ export function DocumentPaper({
 
           {/* 発行者欄（ブランド表記は文字組み・ロゴ画像は無い） */}
           <address className="flex flex-col gap-1 not-italic sm:items-end sm:text-right print:items-end print:text-right">
-            <p className="text-[20px] font-black leading-tight text-doc-green">{brand.name}</p>
-            {brand.subtitle && <p className="text-[12px] text-doc-sub">{brand.subtitle}</p>}
+            {brand.id === "addzero" ? (
+              // 名刺と同じく副題を上に、ロゴを下に組む
+              <>
+                {brand.subtitle && <p className="text-[12px] font-bold text-doc-sub">{brand.subtitle}</p>}
+                <AddZeroLogo className="h-[26px] w-auto text-doc-green" />
+              </>
+            ) : (
+              <>
+                <p className="text-[20px] font-black leading-tight text-doc-green">{brand.name}</p>
+                {brand.subtitle && <p className="text-[12px] text-doc-sub">{brand.subtitle}</p>}
+              </>
+            )}
             <div className="mt-2 flex flex-col gap-0.5 text-[13px] tabular-nums">
               {issuer.owner_name && <p className="font-bold">{issuer.owner_name}</p>}
               {(issuer.postal_code || issuer.address) && (
