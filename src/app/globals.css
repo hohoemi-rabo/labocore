@@ -42,8 +42,34 @@
 @page doc {
   size: A4;
   margin: 15mm;
+
+  /* 余白の欄を空で埋め、ブラウザが足す日時・タイトル・URL・ページ番号を出さない（チケット40）。
+     先方に渡す書類なので、印刷のたびに「ヘッダーとフッター」を外さなくて済むようにする。
+     対応していないブラウザ（Safari など）では無視され、従来どおり印刷側の設定に従う。 */
+  @top-left {
+    content: "";
+  }
+  @top-center {
+    content: "";
+  }
+  @top-right {
+    content: "";
+  }
+  @bottom-left {
+    content: "";
+  }
+  @bottom-center {
+    content: "";
+  }
+  @bottom-right {
+    content: "";
+  }
 }
 
 .doc-paper {
   page: doc;
+  /* 「背景のグラフィック」オフの印刷では、ブラウザが明るい文字色を勝手に暗くする。
+     AddZero の副題の金が茶色に刷られるので、指定した色のまま刷らせる（チケット40）。 */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }

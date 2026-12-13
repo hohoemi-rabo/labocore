@@ -3,7 +3,7 @@
 本書は **現在本番稼働中の実装をそのまま記述した仕様書**（as-built）である。
 
 - 要件の意図・背景は [`REQUIREMENTS.md`](./REQUIREMENTS.md)（フェーズ1）と [`REQUIREMENTS_phase2.md`](./REQUIREMENTS_phase2.md)（フェーズ2）と [`REQUIREMENTS_phase3.md`](./REQUIREMENTS_phase3.md)（フェーズ3）、デザインの原則は [`DESIGN.md`](./DESIGN.md) が正典。本書は「結局どう実装されているか」を一次情報（コード・DB）と突き合わせて記述する。
-- 対象範囲: フェーズ1（チケット `docs/01`〜`12`）+ フェーズ2（`docs/13`〜`28`）+ 運用開始後の改善（`docs/29`〜`30`）+ フェーズ3「書類」（`docs/31`〜`37`）。**本番稼働中**。
+- 対象範囲: フェーズ1（チケット `docs/01`〜`12`）+ フェーズ2（`docs/13`〜`28`）+ 運用開始後の改善（`docs/29`〜`30`）+ フェーズ3「書類」（`docs/31`〜`37`）+ その後の改善（`docs/38`〜`40`）。**本番稼働中**。
 - 本番 URL: https://labocore.vercel.app（管理画面）/ https://labocore.vercel.app/kiroku （生徒向け）
 
 ---
@@ -507,7 +507,7 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 - 構成: `page.tsx`（データ取得）/ `document-paper.tsx`（紙面・表示だけ）/ `print-toolbar.tsx`（唯一のクライアント部品。`document.fonts.ready` を待ってから `window.print()`）/ `addzero-logo.tsx`。
 - 発行者情報は `toIssuer()`（発行済み・取消 = `issuer_snapshot` / 下書き = いまの `business_settings`）。税モードも同様（`tax_mode` / `currentTaxMode`）。
 - **情報を背景色に載せない**: ブランドの帯・線は `border` で描く（ブラウザの「背景のグラフィック」がオフでも刷られる）。AddZero のロゴは名刺のアウトラインから起こしたインライン SVG の塗り（文字=深緑 `fill-current`・「o」の金=`fill-doc-gold`）。教室ブランドは文字組み。
-- 用紙は名前付きページ `@page doc { size: A4; margin: 15mm }` + `.doc-paper { page: doc }`（他の画面の印刷に影響しない）。画面表示では `body:has(.doc-paper-page)` で机の色（`doc-desk`）、印刷時は白。教室の生成りは画面だけ（`print:bg-white`）。
+- 用紙は名前付きページ `@page doc { size: A4; margin: 15mm }` + `.doc-paper { page: doc }`（他の画面の印刷に影響しない）。`@page doc` の**余白の欄6つを `content: ""` で埋め**、ブラウザが足す日時・タイトル・URL・ページ番号を出さない（Safari は非対応で印刷側の設定に従う・チケット40）。`.doc-paper` の `print-color-adjust: exact` は、「背景のグラフィック」オフで明るい文字色（副題の金）が暗く刷られるのを防ぐ。画面表示では `body:has(.doc-paper-page)` で机の色（`doc-desk`）、印刷時は白。教室の生成りは画面だけ（`print:bg-white`）。
 - 明細が多いと2枚目へ流れ、表のヘッダーが繰り返される（行の途中で切れない）。取消は文字色の透かし（`position: fixed`・各ページに繰り返し）。
 - `<title>` が PDF の既定ファイル名になるので `generateMetadata` で `見積書_Q2026-001_株式会社◯◯御中` の形にする。
 - 紙面の文字は 13〜14px（≒10pt）。管理画面の「本文17px」は紙面には当てない。375px の画面では明細表だけ横スクロール（印刷には影響しない）。

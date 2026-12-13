@@ -45,3 +45,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 書類・名刺の PDF（氏名・住所・振込先が入る）
+/*.pdf
