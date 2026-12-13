@@ -21,7 +21,8 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 **チケット 01〜41 まで完了。フェーズ1+2 の全機能、29（ベストプラクティス追従）・30（生徒ページ導線）、フェーズ3「書類」（31〜37）が本番稼働中。**
 **生徒さんへのお披露目が始まり、本番は実運用データが動いている。書類も本物の発行を始めてよい状態。**
 
-- 37: 先生が本番で通し確認（3種類×2ブランド・変換・取消・複製・PDF）を済ませ、テストデータは削除済み（2026-12-06）。**本番の書類・明細・カウンタ・取引先は0件から始まる**（次の本物は `Q/I/R2026-001`）。事業者情報（振込先込み）は本物なので残してある
+- 37: 先生が本番で通し確認（3種類×2ブランド・変換・取消・複製・PDF）を済ませ、テストデータは削除済み（2026-12-06）。事業者情報（振込先込み）は本物なので残してある
+- **本番の書類とカウンタは0件**（2026-12-13 時点・次の本物は `Q/I/R2026-001`）。取引先1件は本物。最初に発行した請求書 `I2026-001` は、先方に渡す前だったので先生の依頼で書類とカウンタを SQL で削除した
 - 38: 書類一覧の絞り込みを見分けやすくした（段の名前・選択中は枠＋✓）。先生が本番で確認済み
 - 39: 書類の編集で select（取引先・生徒・敬称・支払方法）が選んでも戻る不具合を修正（`<form onInput>` → `onChange`）。37 の通し確認の中で本番で確認済み
 - 40: 印刷した書類の余白から日時・URL を消し、副題の金が茶色に刷られるのを直した。先生が本番で確認済み（2026-12-13）
@@ -102,8 +103,9 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 ### ルーティング（route group）
 
 - `src/app/(auth)/login/` — 認証不要側（共通シェルなし）。
-- `src/app/(app)/` — 認証必須側。`(app)/layout.tsx` が共通シェル（PC 純黒ヘッダー+サイドバー / モバイル下部タブ、`max-w-[980px]` センターコンテナ）。ナビは `src/components/nav/`。
-- route group は URL に出ない。設定配下は `(app)/settings/{students,classes,closed-days}`。
+- `src/app/(app)/` — 認証必須側。`(app)/layout.tsx` が共通シェル（sticky ガラスヘッダー・PC はタブ入り / モバイル下部タブ、`max-w-[980px]` センターコンテナ）。ナビは `src/components/nav/`。
+- `src/app/(kiroku)/` — 生徒向け（合言葉 Cookie）。`src/app/(print)/` — 書類の印刷用（認証必須・共通シェルなし）。
+- route group は URL に出ない。設定配下は `(app)/settings/{students,classes,closed-days,clients,business}`。
 
 ### Supabase クライアント（`src/lib/supabase/`）
 
@@ -147,10 +149,10 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 ### 共有ユーティリティ / コンポーネント
 
 - `src/lib/format.ts` — `WEEKDAY_LABELS` / `formatTimeRange` / `formatYen` / `formatMonthJa` / `formatDateJa` / `todayJst`（JST の今日 `YYYY-MM-DD`）/ `weekdayOf`（日付の曜日番号・UTC 基準で tz 非依存）/ `formatDateWithWeekday`（「7月22日（水）」）/ `shiftMonth`（`YYYY-MM` を N ヶ月送り）。日付・月キーは必ずこれらを経由し、`new Date()` 直書きの tz 依存を持ち込まない。
-- `src/components/yen.tsx` — `<Yen amount>`。プロミネントな金額表示用（`¥` を一回り小さく muted・数字は `tabular-nums`）。素の文字列が要る箇所は `formatYen`。**`¥` の muted は色トークンではなく `opacity-60`**（26 で変更）。白面（設定配下・v1）とダーク面（集計・v2）の両方が使う部品なので、親の文字色に対する相対表現にしてある。**ヒーローの巨大数値には流用しない**（本文サイズ向けの比率なので、`¥`=sub・数字=fg で手書きする）。
-- `src/components/ui/form.ts` — フォーム入力の共有クラス（`labelClass` 14px/600・`inputClass` 44px pill+ring・`textareaClass`・`errorClass` は ink）。新規フォームはこれを使い、hex やスタイルを重複させない。
-- `src/components/confirm-dialog.tsx` — 破壊的操作の確認（論理削除で使用）。
-- `src/components/toast.tsx` — `useToast()` フック＋`<Toast message>`（ink 塗り pill・下部中央・3秒自動消去）。楽観的更新の失敗通知に使う。
+- `src/components/yen.tsx` — `<Yen amount>`。プロミネントな金額表示用（`¥` を一回り小さく muted・数字は `tabular-nums`）。素の文字列が要る箇所は `formatYen`。**`¥` の muted は色トークンではなく `opacity-60`**（26 で変更）。置かれる面の文字色が変わっても合うよう、親の文字色に対する相対表現にしてある。**ヒーローの巨大数値には流用しない**（本文サイズ向けの比率なので、`¥`=sub・数字=fg で手書きする）。
+- `src/components/v2/form.ts` — フォーム入力の共有クラス（`labelClass`・`inputClass`・`selectClass`・`textareaClass`・表のセル用 `cellInputClass`・`errorClass`）。新規フォームはこれを使い、hex やスタイルを重複させない。
+- `src/components/v2/confirm-dialog.tsx` — 破壊的操作の確認（論理削除で使用）。
+- `src/components/v2/toast.tsx` — `useToast()` フック＋`<Toast message>`（下部中央・3秒自動消去・画面に1つ）。楽観的更新の失敗通知に使う。
 
 ### 出欠・楽観的更新の共通基盤（09〜11 で確立）
 
@@ -181,7 +183,7 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 | `src/lib/kiroku/classes.ts` | `listActiveClasses()`（`cache()` 済み・`next_lesson_*` 込み）/ `findActiveClass()` / `periodLabels()`（午前・午後を出すかの判定。K2 と K3 で共通） |
 | `src/lib/kiroku/schedule.ts` | `buildMonthlySchedule()`（今月のよてい・純関数） |
 | `src/lib/form.ts` | `toFieldErrors` / `nullIfEmpty` |
-| `src/lib/revalidate.ts` | `revalidateRecords()` / `revalidateClasses()`（どちらも `"layout"` 指定） |
+| `src/lib/revalidate.ts` | `revalidateRecords()` / `revalidateClasses()` / `revalidateDocuments()`（すべて `"layout"` 指定） |
 | `src/lib/records.ts` | `MAX_PHOTOS`（サーバー・クライアント共用の定数置き場） |
 | `src/lib/image.ts` | `processImage` / `PUBLISH_MAX_EDGE`(1200) / `AI_MAX_EDGE`(768)（server-only） |
 | `src/lib/image-client.ts` | `shrinkImageInBrowser`（ブラウザ側の事前縮小） |
@@ -312,7 +314,7 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 
 - **AddZero は別会社ではなく、ほほ笑みラボのサービスの一つ。** 発行者・連番・事業者情報は共通で、書類の見た目（ブランド）だけ AddZero / 教室 の2通り
 - **先生と確定済み**: インボイス未登録（免税の形で出し、登録番号を設定したら以後の発行分だけ適格請求書）/ 出力は A4 印刷用ページ → ブラウザで PDF 保存（PDF ライブラリなし）/ 取引先台帳を新設 / 月謝連携はしない / ブランド色は深緑 `#00373a`・金 `#bea46b`・生成り `#fbf9f4` / **ロゴ画像ファイルは存在しない**（AddZero は名刺のアウトラインから起こしたインライン SVG・教室は文字組み）/ 「書類」タブは PC ヘッダーのみ・モバイルは集計と設定ハブから / 振込先は先生が設定画面から入れる
-- 名刺の PDF（`hohoemi-addzero-raksul.pdf`）はプロジェクト直下にあるが**コミットしない**（直下の PDF は氏名・振込先入りの書類も置かれるので `.gitignore` の `/*.pdf` で除外済み）
+- **PDF はコミットしない。** 名刺（`hohoemi-addzero-raksul.pdf`・いまは直下に無い）や先生が確認用に置く書類には氏名・住所・振込先が入るので、`.gitignore` の `/*.pdf` で除外済み
 
 | 置き場 | 中身 |
 |---|---|
@@ -337,6 +339,7 @@ LaboCore（ラボコア）— シニア向けパソコン・スマホ教室「�
 - `<title>` が PDF の既定ファイル名になる（`見積書_Q2026-001_株式会社◯◯御中`）。印刷ボタンは `document.fonts.ready` を待つ
 - **明細の単位欄に `<datalist>` を使わない（41）。** 初期値「式」で候補が絞り込まれ、ほかの単位が出てこない。また、候補を選ぶなど `change` イベントが起きない操作では `markDirty` を自分で呼ぶ（忘れると未保存のまま発行できてしまう）
 - **書類一覧の絞り込みの選択中は塗らない（38）。** 塗り（`bg-sky-fill`）は「＋ 新しく作る」など押すと何かが起きるボタンの色。絞り込みに使うと新規作成の種類選びと取り違えられた。選択中は枠（`border-accent`）＋ ✓、段の名前も画面に出す
+- **発行済みの書類を「完全に消したい」と言われたら、まず先方に渡したかを確かめる。** 渡す前なら SQL で書類とカウンタを一緒に消してよい（カウンタを戻すのは、それより後の番号が無いときだけ）。渡した後は消さずに「取消」→ 複製で出し直す（同じ番号の書類が2種類できてしまうため）
 - **本番で発行を試したら、書類だけでなく `document_counters` も戻す。** 発行済みは画面から消せないので SQL で（`docs/37` に手順）。RPC 単体を試すなら発行日を 2099 年にすると本物の連番に触れない
 
 ## フェーズ2の実装方針（チケット 13〜28 分割時に確定済み）
