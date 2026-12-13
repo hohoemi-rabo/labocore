@@ -3,7 +3,7 @@
 本書は **現在本番稼働中の実装をそのまま記述した仕様書**（as-built）である。
 
 - 要件の意図・背景は [`REQUIREMENTS.md`](./REQUIREMENTS.md)（フェーズ1）と [`REQUIREMENTS_phase2.md`](./REQUIREMENTS_phase2.md)（フェーズ2）と [`REQUIREMENTS_phase3.md`](./REQUIREMENTS_phase3.md)（フェーズ3）、デザインの原則は [`DESIGN.md`](./DESIGN.md) が正典。本書は「結局どう実装されているか」を一次情報（コード・DB）と突き合わせて記述する。
-- 対象範囲: フェーズ1（チケット `docs/01`〜`12`）+ フェーズ2（`docs/13`〜`28`）+ 運用開始後の改善（`docs/29`〜`30`）+ フェーズ3「書類」（`docs/31`〜`37`）+ その後の改善（`docs/38`〜`40`）。**本番稼働中**。
+- 対象範囲: フェーズ1（チケット `docs/01`〜`12`）+ フェーズ2（`docs/13`〜`28`）+ 運用開始後の改善（`docs/29`〜`30`）+ フェーズ3「書類」（`docs/31`〜`37`）+ その後の改善（`docs/38`〜`41`）。**本番稼働中**。
 - 本番 URL: https://labocore.vercel.app（管理画面）/ https://labocore.vercel.app/kiroku （生徒向け）
 
 ---
@@ -494,7 +494,7 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 - **一覧 `/documents`**: 発行日の新しい順 → 作成の新しい順。絞り込みは `searchParams` の `type` / `brand` / `status` / `client`（素の `<Link>`・クライアント JS なし。不正な値は「絞り込みなし」扱い）。絞り込みは「書類の一覧」見出しの下の枠にまとめ、段の名前（種類・ブランド・状態）を表示し、選択中は**塗らずに枠＋✓**で示す（塗り＝押すと何かが起きるボタンの色なので、新規作成と紛らわしかった・チケット38）。枠の下に件数（「全部で N件」／「条件に合う書類 N件」＋「絞り込みをやめる」）。`?client=` は取引先詳細からのリンク用。宛名が空の下書きは「（宛名未入力）」。行全体がリンクなので変換元は文字だけ出す（リンクの入れ子を避ける）。
 - **新規 `/documents/new`**: 種別・ブランドを選んで `createDocumentDraft` → 詳細へ。既定: 発行日=今日（JST）/ 期限は `DOC_DATE_FIELDS` / 領収書の支払方法=現金 / 宛名は空文字。
 - **詳細 `/documents/[id]`**:
-  - 下書き = 編集フォーム（`document-form.tsx`）。宛先は取引先 or 生徒から流し込み（取引先は「〒郵便番号 住所」の1行・生徒は敬称「様」固定）、削除済みの取引先・生徒が選ばれた下書きでも選択肢に補う。発行日を変えると、期限が既定値のままなら追従する。合計の下に、適格モードなら「10%対象・うち消費税」のプレビュー。
+  - 下書き = 編集フォーム（`document-form.tsx`）。宛先は取引先 or 生徒から流し込み（取引先は「〒郵便番号 住所」の1行・生徒は敬称「様」固定）、削除済みの取引先・生徒が選ばれた下書きでも選択肢に補う。発行日を変えると、期限が既定値のままなら追従する。明細の単位は新しい行が「式」で始まり、欄を押すと候補（式・時間・回・ページ・か月）が出る。自由入力もできる（`unit-input.tsx`・チケット41）。合計の下に、適格モードなら「10%対象・うち消費税」のプレビュー。
   - **未保存の変更があるあいだは発行ボタンを押せない**（編集の版を数え、保存成功時の版と比べる）。発行は DB に保存済みの内容で行う。
   - 発行済み・取消 = 閲覧表示（宛名・件名・日付・但し書き/支払方法・明細・合計・**発行時に固定した税モード**の内訳・備考）+ 操作ボタン（取消 / 変換 / 複製 / 印刷・PDF）。ヘッダーに変換元・変換先へのリンク。
   - 発行の確認は `[id]/issue-button.tsx`（事前チェックの失敗をダイアログ内に出すため `v2/confirm-dialog.tsx` とは別部品）。
@@ -594,7 +594,7 @@ Supabase アカウントを配らず、**合言葉 Cookie** で仕切る（§6�
 | `src/lib/gemini.ts` | `generateRecordDraft` / `isGeminiConfigured` / `geminiModel` / `DEFAULT_GEMINI_MODEL` / `GeminiDraftError` / システム指示（server-only・**モデル ID とプロンプトの単一の置き場**） |
 | `src/lib/kiroku/` | `gate.ts`（Cookie 名・属性・トークン。**Edge の middleware と Node の Server Action の両方から import される純粋モジュール**）/ `classes.ts` / `schedule.ts` |
 | `src/lib/form.ts` / `records.ts` / `revalidate.ts` | `toFieldErrors` / `nullIfEmpty` / 任意項目スキーマ（`optionalText` / `optionalPostalCode` / `optionalPhone` / `optionalEmail`・取引先と事業者情報で共用）/ `MAX_PHOTOS` / `revalidateRecords()` / `revalidateClasses()` / `revalidateDocuments()` |
-| `src/lib/documents/` | 書類（フェーズ3）。`doc-types.ts`（種別・状態・支払方法のキーと表示名 / `DOC_DATE_FIELDS` / `draftDates` / `CONVERT_TARGETS` / `defaultReceiptNote` / `REVENUE_STAMP_THRESHOLD`）/ `brands.ts`（`BRANDS`・紙面のクラス名を `theme` に完全な形で持つ）/ `amount.ts`（`lineAmount` / `documentTotal` / 上限定数。数量を100分の1単位の整数にしてから掛ける）/ `tax.ts`（`taxBreakdown` / `currentTaxMode`）/ `issuer.ts`（`toIssuer` / `ISSUER_COLUMNS`）/ `honorifics.ts` |
+| `src/lib/documents/` | 書類（フェーズ3）。`doc-types.ts`（種別・状態・支払方法のキーと表示名 / `DOC_DATE_FIELDS` / `draftDates` / `CONVERT_TARGETS` / `defaultReceiptNote` / `REVENUE_STAMP_THRESHOLD`）/ `brands.ts`（`BRANDS`・紙面のクラス名を `theme` に完全な形で持つ）/ `amount.ts`（`lineAmount` / `documentTotal` / 上限定数。数量を100分の1単位の整数にしてから掛ける）/ `tax.ts`（`taxBreakdown` / `currentTaxMode`）/ `issuer.ts`（`toIssuer` / `ISSUER_COLUMNS`）/ `honorifics.ts` / `units.ts`（単位の初期値と候補） |
 
 ---
 
@@ -653,7 +653,7 @@ src/
         closed-days/       … page / closed-day-form / actions
         clients/           … 取引先（フェーズ3）page / new / [id](詳細) / [id]/edit / client-form / client-search-list / actions
         business/          … 事業者情報（フェーズ3）page / business-form / actions
-      documents/           … 書類（フェーズ3）page(一覧) / actions / new / [id](詳細: document-form / issue-button / derive-buttons)
+      documents/           … 書類（フェーズ3）page(一覧) / actions / new / [id](詳細: document-form / unit-input / issue-button / derive-buttons)
       records/             … 授業記録の管理（フェーズ2・16〜18）
         page.tsx / record-list / record-form / photo-picker / actions / new / [id]/edit
         next-lessons/      … 次回のじゅぎょう（page / list / card / actions）

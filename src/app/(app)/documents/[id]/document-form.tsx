@@ -24,8 +24,10 @@ import {
 } from "@/lib/documents/doc-types";
 import { MAX_ITEMS, lineAmount } from "@/lib/documents/amount";
 import { taxBreakdown, type TaxMode } from "@/lib/documents/tax";
+import { DEFAULT_UNIT } from "@/lib/documents/units";
 import { saveDocumentDraft } from "../actions";
 import { IssueButton } from "./issue-button";
+import { UnitInput } from "./unit-input";
 
 // 書類（下書き）の編集フォーム。REQUIREMENTS_phase3 §3・§5。
 //
@@ -88,7 +90,7 @@ const emptyItem = (): ItemDraft => ({
   key: newKey(),
   description: "",
   quantity: "1",
-  unit: "",
+  unit: DEFAULT_UNIT,
   unitPrice: "",
 });
 
@@ -547,17 +549,14 @@ export function DocumentForm({
                         className={`${cellInputClass} tabular-nums`}
                       />
                     </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[14px] font-bold text-sub md:sr-only">単位</span>
-                      <input
-                        type="text"
-                        maxLength={10}
-                        placeholder="時間"
-                        value={item.unit}
-                        onChange={(ev) => updateItem(item.key, { unit: ev.target.value })}
-                        className={cellInputClass}
-                      />
-                    </label>
+                    <UnitInput
+                      value={item.unit}
+                      onType={(unit) => updateItem(item.key, { unit })}
+                      onPick={(unit) => {
+                        updateItem(item.key, { unit });
+                        markDirty();
+                      }}
+                    />
                     <label className="flex flex-col gap-1">
                       <span className="text-[14px] font-bold text-sub md:sr-only">単価（円）</span>
                       {/* type=number にするのは iOS で「-」の打てるキーボードを出すため（値引き行） */}
